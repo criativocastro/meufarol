@@ -8,6 +8,7 @@ let challengeErrorText = "";
 let challengeViewKey = "";
 
 function challengeId() {
+  if (cloud.enabled) return cloud.userId();
   let id = localStorage.getItem("biblia_challenge_test_id");
   if (!id) {
     id = crypto.randomUUID();
@@ -16,13 +17,18 @@ function challengeId() {
   return id;
 }
 
-async function challengeRequest(action, input = {}) {
+async function localChallengeRequest(action, input) {
   const response = await fetch("/api/desafios", {
     method:"POST", headers:{ "Content-Type":"application/json" },
     body:JSON.stringify({ ...input, id:challengeId(), action })
   });
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || `Erro HTTP ${response.status}`);
+  return result;
+}
+
+async function challengeRequest(action, input = {}) {
+  const result = cloud.enabled ? await cloud.challenge(action, input) : await localChallengeRequest(action, input);
   if ((action === "balance" && result.protocol !== 2) ||
       (result.code && typeof result.hostId !== "string")) {
     throw new Error("O servidor de desafios está desatualizado. Reinicie o servidor e atualize todas as abas antes de continuar.");
@@ -32,7 +38,7 @@ async function challengeRequest(action, input = {}) {
 
 function challengePage(content) {
   app.innerHTML = `<main class="challenge-page"><header><button id="challengeHome">← Início</button><h1>Desafiar</h1></header>
-    <div class="challenge-content"><p class="challenge-notice">Versão local de teste: os créditos são fictícios e separados dos seus talentos.</p>
+    <div class="challenge-content"><p class="challenge-notice">${cloud.enabled ? "Os créditos dos desafios são fictícios" : "Versão local de teste: os créditos são fictícios"} e separados dos seus talentos.</p>
     <div id="challengeError" role="alert"></div>${content}</div></main>`;
   document.querySelector("#challengeError").textContent = challengeErrorText;
   document.querySelector("#challengeHome").addEventListener("click", () => {
@@ -59,7 +65,7 @@ async function renderChallenge() {
   challengeRevision++;
   challengeErrorText = "";
   state.screen = "challenge";
-  challengePage('<section class="challenge-card"><h2>Jogue com seus amigos</h2><p id="challengeBalance">Consultando créditos de teste…</p><div class="challenge-actions"><button id="challengeJoin">Entrar em uma sala</button><button id="challengeCreate">Criar uma sala</button></div><p>Abra cada jogador em um navegador diferente neste computador, usando o mesmo endereço.</p></section>');
+  challengePage(`<section class="challenge-card"><h2>Jogue com seus amigos</h2><p id="challengeBalance">Consultando créditos de teste…</p><div class="challenge-actions"><button id="challengeJoin">Entrar em uma sala</button><button id="challengeCreate">Criar uma sala</button></div><p>${cloud.enabled ? "Cada jogador entra com a própria conta e usa o código da sala." : "Abra cada jogador em um navegador diferente neste computador, usando o mesmo endereço."}</p></section>`);
   const join = document.querySelector("#challengeJoin");
   const create = document.querySelector("#challengeCreate");
   join.disabled = true;
@@ -250,7 +256,7 @@ async function challengeAction(action, input = {}) {
     challengeRoom = result.code;
     challengeState = result;
     challengeRenderRoom();
-    if (!challengeTimer) challengeTimer = setInterval(challengePoll, 250);
+    if (!challengeTimer) challengeTimer = setInterval(challengePoll, cloud.enabled ? 500 : 250);
   } catch (error) {
     if (revision === challengeRevision && state.screen === "challenge") challengeErrorMessage(error);
   } finally {

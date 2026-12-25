@@ -39,7 +39,7 @@ test("compra de livro respeita preço por capítulo e saldo disponível", () => 
       getLibraryData:() => data,
       saveLibraryData() { saved = true; },
       escapeHtml:value => value,
-      localStorage:{ setItem() {} },
+      gameStorage:{ setItem() {} },
       showModal(content) { markup = content; },
       document:{
         querySelector(selector) {
@@ -78,7 +78,7 @@ test("livro bloqueado não pode ser comprado até desbloquear sua seção", () =
     state, modes:[{ value:"HISTORY", name:"Livros Históricos", books:["Josué"] }],
     bibleBooks:[{ id:"book", name:"Josué", section:"Livros Históricos", chapters:24, price:24 }], paintings:[],
     getLibraryData:() => data, saveLibraryData() {}, escapeHtml:value => value,
-    localStorage:{ setItem() {} }, showModal(content) { markup = content; },
+    gameStorage:{ setItem() {} }, showModal(content) { markup = content; },
     document:{
       querySelector(selector) {
         if (selector === ".shop-modal") return { parentElement:{ classList:{ add() {} } } };
@@ -135,7 +135,7 @@ test("desbloqueio informa saldo insuficiente e aceita o saldo exato", () => {
     let closed = false;
     const context = vm.createContext({
       state, modes, showModal() {}, closeModal() { closed = true; },
-      updateAggregateModes() {}, renderLobby() {}, localStorage:{ setItem() {} },
+      updateAggregateModes() {}, renderLobby() {}, gameStorage:{ setItem() {} },
       document:{
         querySelector(selector) {
           if (selector === "#unlockBalanceMessage") return alert;
@@ -161,7 +161,7 @@ test("preços de seção progridem por compra e preservam centavos", () => {
   const buttons = {};
   const context = vm.createContext({
     state, modes, showModal() {}, closeModal() {}, updateAggregateModes() {}, renderLobby() {},
-    localStorage:{ setItem() {} },
+    gameStorage:{ setItem() {} },
     document:{ querySelector:selector => buttons[selector] ||= { addEventListener(_event, handler) { this.click = handler; } } }
   });
   vm.runInContext(pricingCode + section("function showInsufficientBalance(", "function ensurePlayerThenStart()"), context);
@@ -201,7 +201,7 @@ test("alteração de personagem custa 20 por opção e respeita o saldo", () => 
       svgCharacterSlots:[{ id:"base" }],
       svgSelections:(profile, sex) => profile[sex],
       svgDefaultFace:() => "",
-      localStorage:{ setItem() { saved = true; } }, renderLobby() {},
+      gameStorage:{ setItem() { saved = true; } }, renderLobby() {},
       document:{
         querySelectorAll:() => [],
         querySelector(selector) {

@@ -100,6 +100,7 @@ test("sala de espera mostra status individual de confirmação", () => {
   const context = vm.createContext({
     escapeHtml:value => value,
     avatarMarkup:() => '<div class="svg-avatar"></div>',
+    cloud:{ enabled:false },
     localStorage:{ getItem:() => "host" }
   });
   vm.runInContext(source, context);
@@ -130,6 +131,7 @@ test("classificação e pódio mostram posições sequenciais mesmo com empate",
 test("servidor antigo é detectado antes de criar ou entrar em uma sala", async () => {
   const source = fs.readFileSync(path.join(__dirname, "..", "challenge.js"), "utf8");
   const context = vm.createContext({
+    cloud:{ enabled:false },
     localStorage:{ getItem:() => "player" },
     fetch:async () => ({ ok:true, json:async () => ({ balance:100000 }) })
   });

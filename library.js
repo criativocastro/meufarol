@@ -114,7 +114,7 @@ function libraryStorageKey() {
 }
 
 function getLibraryData() {
-  const stored = JSON.parse(localStorage.getItem(libraryStorageKey()) || "{}");
+  const stored = JSON.parse(gameStorage.getItem(libraryStorageKey()) || "{}");
   const data = {
     ...stored,
     books: stored.books || [],
@@ -139,7 +139,7 @@ function getLibraryData() {
 }
 
 function saveLibraryData(data) {
-  localStorage.setItem(libraryStorageKey(), JSON.stringify(data));
+  gameStorage.setItem(libraryStorageKey(), JSON.stringify(data));
 }
 
 function awardSectionVictory(mode) {

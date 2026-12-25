@@ -192,24 +192,38 @@ function cryptoId(text) {
 }
 
 function resetPreviousEconomy() {
-  if (localStorage.getItem("biblia_economy_reset_v2") === "done") return;
-  const keys = Array.from({ length:localStorage.length }, (_, index) => localStorage.key(index));
-  keys.filter(key => key.startsWith("biblia_attempts_")).forEach(key => localStorage.removeItem(key));
+  if (gameStorage.getItem("biblia_economy_reset_v2") === "done") return;
+  const keys = Array.from({ length:gameStorage.length }, (_, index) => gameStorage.key(index));
+  keys.filter(key => key.startsWith("biblia_attempts_")).forEach(key => gameStorage.removeItem(key));
   ["biblia_wallet","biblia_inventory","biblia_unlocked_modes","biblia_sections_initialized"]
-    .forEach(key => localStorage.removeItem(key));
-  localStorage.setItem("biblia_economy_reset_v2", "done");
+    .forEach(key => gameStorage.removeItem(key));
+  gameStorage.setItem("biblia_economy_reset_v2", "done");
 }
 
-resetPreviousEconomy();
+function readStoredState() {
+  resetPreviousEconomy();
+  if (gameStorage.getItem("biblia_sections_initialized") !== "true") {
+    gameStorage.setItem("biblia_unlocked_modes", JSON.stringify(["PENTATEUCH"]));
+    gameStorage.setItem("biblia_sections_initialized", "true");
+  }
+  return {
+    playerName: gameStorage.getItem("biblia_player") || "",
+    // Na nuvem, a conta e a sessão vêm do Supabase.
+    account: cloud.enabled ? null : JSON.parse(gameStorage.getItem("biblia_account") || JSON.stringify(defaultAccount)),
+    loggedIn: !cloud.enabled && gameStorage.getItem("biblia_logged_in") === "true",
+    profile: JSON.parse(gameStorage.getItem("biblia_profile") || '{"sex":"male","skin":"#D98A6A","hairStyle":"bagunçado","eyeColor":"#5B3A29","hairColor":"#A44A32","outfit":"laranja","emotion":"neutral"}'),
+    inventory: JSON.parse(gameStorage.getItem("biblia_inventory") || '{"skins":[],"hair":[],"outfits":[],"backgrounds":[],"glasses":[],"hats":[],"accessories":[]}'),
+    wallet: Number(gameStorage.getItem("biblia_wallet") || 0),
+    sound: gameStorage.getItem("biblia_sound") !== "off",
+    profileConfigured: gameStorage.getItem("biblia_profile_configured") === "true",
+    profileFirstCustomizationUsed: gameStorage.getItem("biblia_profile_free_used") === "true",
+    unlockedModes: JSON.parse(gameStorage.getItem("biblia_unlocked_modes") || '["PENTATEUCH"]')
+  };
+}
 
 let state = {
+  ...readStoredState(),
   screen: "lobby",
-  playerName: localStorage.getItem("biblia_player") || "",
-  account: JSON.parse(localStorage.getItem("biblia_account") || JSON.stringify(defaultAccount)),
-  loggedIn: localStorage.getItem("biblia_logged_in") === "true",
-  profile: JSON.parse(localStorage.getItem("biblia_profile") || '{"sex":"male","skin":"#D98A6A","hairStyle":"bagunçado","eyeColor":"#5B3A29","hairColor":"#A44A32","outfit":"laranja","emotion":"neutral"}'),
-  inventory: JSON.parse(localStorage.getItem("biblia_inventory") || '{"skins":[],"hair":[],"outfits":[],"backgrounds":[],"glasses":[],"hats":[],"accessories":[]}'),
-  wallet: Number(localStorage.getItem("biblia_wallet") || 0),
   mode: "PENTATEUCH",
   level: 0,
   selected: null,
@@ -223,22 +237,12 @@ let state = {
   helpExpressionActive: false,
   confirmationExpressionActive: false,
   hintOpen: false,
-  sound: localStorage.getItem("biblia_sound") !== "off",
   audioContext: null,
   timerId: null,
   timerCallback: null,
   timerTickAt: null,
-  secondsLeft: 30,
-  profileConfigured: localStorage.getItem("biblia_profile_configured") === "true",
-  profileFirstCustomizationUsed: localStorage.getItem("biblia_profile_free_used") === "true",
-  unlockedModes: JSON.parse(localStorage.getItem("biblia_unlocked_modes") || '["PENTATEUCH"]')
+  secondsLeft: 30
 };
-
-if (localStorage.getItem("biblia_sections_initialized") !== "true") {
-  state.unlockedModes = ["PENTATEUCH"];
-  localStorage.setItem("biblia_unlocked_modes", JSON.stringify(state.unlockedModes));
-  localStorage.setItem("biblia_sections_initialized", "true");
-}
 
 const svgCharacterSlots = [
   { id:"hair-back", label:"Cabelo atrás", order:0 },
@@ -604,7 +608,7 @@ function isValidUsername(value) {
 
 function getRegisteredUsernames() {
   try {
-    const stored = JSON.parse(localStorage.getItem(usernameRegistryKey) || "[]");
+    const stored = JSON.parse(gameStorage.getItem(usernameRegistryKey) || "[]");
     return Array.isArray(stored) ? stored : [];
   } catch {
     return [];
@@ -628,11 +632,12 @@ function saveRegisteredUsername(username, email) {
     String(entry.email || "").trim().toLowerCase() !== normalizedEmail
   );
   registered.push({ username:normalized, email:normalizedEmail });
-  localStorage.setItem(usernameRegistryKey, JSON.stringify(registered));
+  gameStorage.setItem(usernameRegistryKey, JSON.stringify(registered));
 }
 
 function renderDistrict(activeDivision = "church") {
   state.screen = "district";
+  if (cloud.enabled) refreshCloudRanking(activeDivision);
   const organizations = state.account?.organizations || null;
   const linked = Boolean(organizations && Object.values(organizations).some(Boolean));
   const totalScore = getPlayerAttempts().reduce((total, attempt) => total + (Number(attempt.score) || 0), 0);
@@ -652,7 +657,7 @@ function renderDistrict(activeDivision = "church") {
   } : null;
   const rankingByDivision = Object.fromEntries(divisions.map(division => {
     const groupValue = organizations?.[division.key] || defaultDistrictUnits[division.key];
-    const members = demoRankingUsers.filter(user => user[division.key] === groupValue);
+    const members = (cloud.enabled ? cloudRankingUsers : demoRankingUsers).filter(user => user[division.key] === groupValue);
     if (currentUser && linked) members.push(currentUser);
     members.sort((left, right) => right.score - left.score);
     return [division.key, members];
@@ -681,8 +686,11 @@ function renderDistrict(activeDivision = "church") {
           <p>Veja sua posição e acompanhe os destaques da comunidade.</p>
         </header>
         <div class="district-notice">
-          <strong>Prévia demonstrativa</strong>
-          <span>Os concorrentes e as pontuações abaixo são fictícios. Seu cadastro e suas pontuações continuam neste navegador; o ranking real entre pessoas será conectado futuramente.</span>
+          ${cloud.enabled
+            ? `<strong>Ranking da comunidade</strong>
+          <span>Aparecem os jogadores que vincularam o perfil a uma unidade.</span>`
+            : `<strong>Prévia demonstrativa</strong>
+          <span>Os concorrentes e as pontuações abaixo são fictícios. Seu cadastro e suas pontuações continuam neste navegador; o ranking real entre pessoas será conectado futuramente.</span>`}
         </div>
         ${!state.account ? `
           <section class="district-link-card">
@@ -801,7 +809,7 @@ function saveDistrictUsername() {
   }
   state.account.username = username;
   saveRegisteredUsername(username, state.account.email);
-  localStorage.setItem("biblia_account", JSON.stringify(state.account));
+  gameStorage.setItem("biblia_account", JSON.stringify(state.account));
   renderDistrict();
 }
 
@@ -811,7 +819,8 @@ function linkToDefaultDistrict() {
     return;
   }
   state.account.organizations = { ...defaultDistrictUnits };
-  localStorage.setItem("biblia_account", JSON.stringify(state.account));
+  gameStorage.setItem("biblia_account", JSON.stringify(state.account));
+  if (cloud.enabled) saveCloudOrganizations(state.account.organizations);
   renderDistrict();
 }
 
@@ -862,7 +871,7 @@ function updateAggregateModes() {
   if (state.unlockedModes.includes("AT") && state.unlockedModes.includes("NT")) {
     if (!state.unlockedModes.includes("ALL")) state.unlockedModes.push("ALL");
   }
-  localStorage.setItem("biblia_unlocked_modes", JSON.stringify(state.unlockedModes));
+  gameStorage.setItem("biblia_unlocked_modes", JSON.stringify(state.unlockedModes));
 }
 
 function showInsufficientBalance(message) {
@@ -910,8 +919,8 @@ function unlockMode(mode) {
     state.wallet = Math.round((state.wallet - cost) * 100) / 100;
     state.unlockedModes.push(mode);
     updateAggregateModes();
-    localStorage.setItem("biblia_wallet", state.wallet);
-    localStorage.setItem("biblia_unlocked_modes", JSON.stringify(state.unlockedModes));
+    gameStorage.setItem("biblia_wallet", state.wallet);
+    gameStorage.setItem("biblia_unlocked_modes", JSON.stringify(state.unlockedModes));
     closeModal();
     if (state.screen === "modeSelection") renderModeSelection();
     else renderLobby();
@@ -929,8 +938,12 @@ function renderAccountScreen(mode = state.account ? "login" : "register") {
 }
 
 function logoutAccount() {
+  if (cloud.enabled) {
+    logoutCloudAccount();
+    return;
+  }
   state.loggedIn = false;
-  localStorage.setItem("biblia_logged_in", "false");
+  gameStorage.setItem("biblia_logged_in", "false");
   renderAccountScreen("login");
 }
 
@@ -940,18 +953,20 @@ function finishAccountLogin(account) {
   state.wallet = 500;
   state.loggedIn = true;
   state.profileConfigured = true;
-  localStorage.setItem("biblia_wallet", "500");
-  localStorage.setItem("biblia_logged_in", "true");
-  localStorage.setItem("biblia_player", account.name);
-  localStorage.setItem("biblia_account", JSON.stringify(account));
-  localStorage.setItem("biblia_profile", JSON.stringify(state.profile));
-  localStorage.setItem("biblia_profile_configured", "true");
+  gameStorage.setItem("biblia_wallet", "500");
+  gameStorage.setItem("biblia_logged_in", "true");
+  gameStorage.setItem("biblia_player", account.name);
+  gameStorage.setItem("biblia_account", JSON.stringify(account));
+  gameStorage.setItem("biblia_profile", JSON.stringify(state.profile));
+  gameStorage.setItem("biblia_profile_configured", "true");
   closeModal();
   renderLobby();
 }
 
 function openAccountFlow(mode, asPage = false) {
-  const account = mode === "login" && state.account ? state.account : (mode === "register" ? null : (state.account ? state.account : null));
+  const account = cloud.enabled
+    ? (mode === "login" ? state.account || { email:"" } : null)
+    : mode === "login" && state.account ? state.account : (mode === "register" ? null : (state.account ? state.account : null));
   const accountMarkup = `
     <form class="account-modal" id="accountForm">
       <div class="account-tabs">
@@ -970,14 +985,15 @@ function openAccountFlow(mode, asPage = false) {
         <div class="account-fields">
           <label>Nome completo<input id="accountName" maxlength="24" value="${escapeHtml(state.playerName)}" autocomplete="name"></label>
           <label>Nome de usuário<input id="accountUsername" maxlength="20" autocomplete="username" placeholder="ex.: ana.silva"></label>
-          <small class="account-username-rules">Obrigatório e exclusivo neste navegador: 3–20 caracteres, começa com letra; use letras sem acento, números, ponto ou sublinhado.</small>
+          <small class="account-username-rules">Obrigatório e exclusivo ${cloud.enabled ? "" : "neste navegador"}: 3–20 caracteres, começa com letra; use letras sem acento, números, ponto ou sublinhado.</small>
           <small class="account-username-error" id="accountUsernameError" role="alert"></small>
           <div class="account-row">
             <label>Data de nascimento<input id="accountBirth" type="date" autocomplete="bday"></label>
             <label>Sexo<select id="accountSex"><option value="male">Masculino</option><option value="female">Feminino</option></select></label>
           </div>
           <label>Email<input id="accountEmail" type="email" autocomplete="email"></label>
-          <label>Senha<input id="accountPassword" type="password" minlength="4" autocomplete="new-password"></label>
+          <label>Senha<input id="accountPassword" type="password" minlength="${cloud.enabled ? 6 : 4}" autocomplete="new-password"></label>
+          <small class="account-auth-error" id="accountAuthError" role="alert"></small>
             <div class="account-org-section">
               <strong>Vinculação comunitária <small>(opcional)</small></strong>
               <p>Selecione qualquer unidade para vincular seu perfil à hierarquia cadastrada, ou faça isso depois pela aba Distrito.</p>
@@ -1019,6 +1035,10 @@ function openAccountFlow(mode, asPage = false) {
 
   document.querySelector("#accountForm").addEventListener("submit", event => {
     event.preventDefault();
+    if (cloud.enabled) {
+      submitCloudAccount(Boolean(account));
+      return;
+    }
     if (account) {
       const email = document.querySelector("#accountEmail").value.trim().toLowerCase();
       const password = document.querySelector("#accountPassword").value;
@@ -1058,12 +1078,12 @@ function openAccountFlow(mode, asPage = false) {
     state.account = { name, username, birth, sex, email, password, organizations:hasOrganization ? { ...defaultDistrictUnits } : null };
     state.wallet = 500;
     state.loggedIn = true;
-    localStorage.setItem("biblia_wallet", "500");
-    localStorage.setItem("biblia_logged_in", "true");
+    gameStorage.setItem("biblia_wallet", "500");
+    gameStorage.setItem("biblia_logged_in", "true");
     saveRegisteredUsername(username, email);
-    localStorage.setItem("biblia_player", name);
-    localStorage.setItem("biblia_account", JSON.stringify(state.account));
-    localStorage.setItem("biblia_profile", JSON.stringify(state.profile));
+    gameStorage.setItem("biblia_player", name);
+    gameStorage.setItem("biblia_account", JSON.stringify(state.account));
+    gameStorage.setItem("biblia_profile", JSON.stringify(state.profile));
     closeModal();
     openCharacterCustomizer();
   });
@@ -1212,14 +1232,14 @@ function bindCharacterCustomizer() {
         return;
       }
       state.wallet = Math.round((state.wallet - cost) * 100) / 100;
-      localStorage.setItem("biblia_wallet", state.wallet);
+      gameStorage.setItem("biblia_wallet", state.wallet);
     }
     state.profile = structuredClone(state.characterPendingProfile);
-    localStorage.setItem("biblia_profile", JSON.stringify(state.profile));
+    gameStorage.setItem("biblia_profile", JSON.stringify(state.profile));
     state.profileConfigured = true;
-    localStorage.setItem("biblia_profile_configured", "true");
+    gameStorage.setItem("biblia_profile_configured", "true");
     state.profileFirstCustomizationUsed = true;
-    localStorage.setItem("biblia_profile_free_used", "true");
+    gameStorage.setItem("biblia_profile_free_used", "true");
     if (state.screen === "modeSelection") startGame();
     else if (state.screen === "district") renderDistrict();
     else renderLobby();
@@ -1253,7 +1273,7 @@ function editPlayerName() {
       return;
     }
     state.playerName = name;
-    localStorage.setItem("biblia_player", name);
+    gameStorage.setItem("biblia_player", name);
     closeModal();
     renderLobby();
   });
@@ -1650,7 +1670,7 @@ function answerQuestion() {
       const levelReward = prizes[state.level] - (prizes[state.level - 1] || 0);
       state.score = currentQuestionValues().correct;
       state.wallet = Math.round((state.wallet + levelReward) * 100) / 100;
-      localStorage.setItem("biblia_wallet", state.wallet);
+      gameStorage.setItem("biblia_wallet", state.wallet);
       state.level += 1;
       if (state.level >= 16) endGame("WIN");
       else {
@@ -1885,7 +1905,7 @@ function endGame(reason) {
     state.questions.length === 16 && new Set(state.questions.map(question => question.id)).size === 16 &&
     state.questions.every((question, index) => question.difficulty === expectedLevels[index] && questionMatchesMode(question, mode));
   const victories = trophyWon ? awardSectionVictory(state.gameMode) : null;
-  localStorage.setItem("biblia_wallet", state.wallet);
+  gameStorage.setItem("biblia_wallet", state.wallet);
   ranking.push({
     name: state.playerName,
     score: finalScore,
@@ -1896,7 +1916,7 @@ function endGame(reason) {
     date: new Date().toISOString()
   });
   ranking.sort((a,b) => new Date(b.date) - new Date(a.date));
-  localStorage.setItem(getPlayerAttemptKey(), JSON.stringify(ranking));
+  gameStorage.setItem(getPlayerAttemptKey(), JSON.stringify(ranking));
   const resultText = reason === "WIN"
     ? ["Você venceu!", "Uma vitória digna dos maiores mestres da Palavra."]
     : reason === "STOP"
@@ -2050,10 +2070,10 @@ function openShop(tab = "character") {
       if (product.id === "hair-lilac") state.profile.hairColor = "#9B72B3";
       if (product.id === "skin-dark") state.profile.skin = "#59382D";
       state.profile.accessory = product.id;
-      localStorage.setItem("biblia_inventory", JSON.stringify(state.inventory));
-      localStorage.setItem("biblia_profile", JSON.stringify(state.profile));
+      gameStorage.setItem("biblia_inventory", JSON.stringify(state.inventory));
+      gameStorage.setItem("biblia_profile", JSON.stringify(state.profile));
     }
-    localStorage.setItem("biblia_wallet", state.wallet);
+    gameStorage.setItem("biblia_wallet", state.wallet);
     openShop(tab);
   }));
 }
@@ -2064,7 +2084,7 @@ function getPlayerAttemptKey() {
 }
 
 function getPlayerAttempts() {
-  try { return JSON.parse(localStorage.getItem(getPlayerAttemptKey()) || "[]"); }
+  try { return JSON.parse(gameStorage.getItem(getPlayerAttemptKey()) || "[]"); }
   catch { return []; }
 }
 
@@ -2082,7 +2102,7 @@ function formatAttemptDate(dateValue) {
 }
 function toggleSound() {
   state.sound = !state.sound;
-  localStorage.setItem("biblia_sound", state.sound ? "on" : "off");
+  gameStorage.setItem("biblia_sound", state.sound ? "on" : "off");
   const lobbyButton = document.querySelector("#soundToggle");
   if (lobbyButton) lobbyButton.textContent = state.sound ? "Som ligado" : "Som desligado";
   const quizButton = document.querySelector("#quizSound");
@@ -2120,9 +2140,13 @@ function playCorrect() { tone(440,.18,"triangle",.055,0); tone(554,.18,"triangle
 function playWrong() { tone(180,.24,"sawtooth",.055,0); tone(120,.40,"sawtooth",.055,.22); }
 
 document.addEventListener("DOMContentLoaded", () => {
-  if (!localStorage.getItem("biblia_account")) {
-    localStorage.setItem("biblia_account", JSON.stringify(defaultAccount));
-    localStorage.setItem("biblia_player", defaultAccount.name);
+  if (cloud.enabled) {
+    startCloudSession();
+    return;
+  }
+  if (!gameStorage.getItem("biblia_account")) {
+    gameStorage.setItem("biblia_account", JSON.stringify(defaultAccount));
+    gameStorage.setItem("biblia_player", defaultAccount.name);
     saveRegisteredUsername(defaultAccount.username, defaultAccount.email);
   }
   if (state.loggedIn) renderLobby();

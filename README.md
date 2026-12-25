@@ -10,6 +10,30 @@ node server.js
 
 Depois abra http://127.0.0.1:3000
 
+## Supabase (contas e salas na nuvem)
+
+Com `supabase-config.js` em branco, o jogo funciona somente neste navegador, como descrito nas demais seções. Preenchido, passa a usar contas do Supabase Auth, progresso salvo na nuvem, ranking entre contas reais e salas do Desafiar compartilhadas pela internet. Contas e progresso começam do zero; os dados locais não são apagados nem importados.
+
+1. No painel do projeto, abra **SQL Editor**, cole todo o conteúdo de [supabase.sql](supabase.sql) e clique em **Run**. O script pode ser executado novamente após atualizações.
+2. Em **Authentication → URL Configuration**, informe `http://127.0.0.1:3000` em **Site URL** (ou o endereço onde o jogo for publicado).
+3. Em **Authentication → Sign In / Providers → Email**, desative **Confirm email** para testar. Para manter a confirmação com jogadores reais, configure um SMTP próprio: o envio padrão do Supabase é muito limitado.
+4. Em **Project Settings → API Keys**, copie a URL do projeto e a chave **publicável** para [supabase-config.js](supabase-config.js). Nunca use a chave secreta (`sb_secret_` ou `service_role`).
+5. Atualize a página e crie uma conta.
+
+Se uma versão anterior do `supabase.sql` já tiver sido executada, apague as tabelas `questions`, `leaderboard` e `game_sessions`, que não são usadas e ficaram sem regras de acesso.
+
+Nas salas, os créditos, o relógio e a pontuação são controlados pelo banco. As perguntas são enviadas pelo navegador do criador, que portanto conhece as respostas. Talentos, biblioteca, troféus e pontuação do ranking continuam calculados no navegador e podem ser manipulados por quem tiver conhecimento técnico; não use o jogo para premiações reais. Se o mesmo usuário alterar o progresso em dois aparelhos ao mesmo tempo, prevalece o que salvar primeiro.
+
+O servidor `node server.js` atende apenas este computador. Para jogar pela internet, cada participante precisa executar o projeto com a mesma configuração, ou o aplicativo precisa ser publicado.
+
+Para testar, inclusive o SQL em um Postgres embutido:
+
+```powershell
+npm install
+node --test tests/*.test.js
+```
+
+## Conta local (sem Supabase)
 A conta de teste fica salva no armazenamento local do navegador após concluir o cadastro. Use sempre o mesmo navegador e endereço: `localhost` e `127.0.0.1` mantêm dados separados, e limpar os dados do site apaga a conta local. A versão atual guarda a senha em texto simples no navegador; use somente uma senha de teste que não seja usada em outros serviços.
 
 A primeira tela é de cadastro ou login. A conta local existente é preservada para o próximo acesso. A tela inicial do jogo fica disponível somente durante uma sessão autenticada; ao sair da conta, o próximo acesso apresenta novamente a tela de login. Cada login válido restaura o saldo padrão para 500 talentos. Ao clicar no avatar, o menu mostra o nome de usuário da conta e oferece a opção de sair.
@@ -26,7 +50,7 @@ Os ícones flutuantes de celular e computador abrem uma prévia visual da tela a
 
 ## Desafiar — teste local
 
-Reinicie o servidor após a atualização e abra **Desafiar** na tela inicial. Esta é uma versão de teste no mesmo computador, sem Supabase e sem acesso pela internet ou pela rede. Abra cada participante em um navegador ou perfil de navegador diferente, sempre usando o mesmo endereço do servidor. Abas do mesmo perfil compartilham o mesmo participante.
+Reinicie o servidor após a atualização e abra **Desafiar** na tela inicial. Sem Supabase configurado, esta é uma versão de teste no mesmo computador, sem acesso pela internet ou pela rede. Abra cada participante em um navegador ou perfil de navegador diferente, sempre usando o mesmo endereço do servidor. Abas do mesmo perfil compartilham o mesmo participante. Com o Supabase, cada participante entra com a própria conta e as regras abaixo continuam as mesmas, com 1.000 créditos por conta.
 
 Se o aviso de servidor desatualizado aparecer, encerre o processo anterior do servidor, inicie `node server.js` novamente e atualize as abas de todos os participantes. Os jogadores aparecem numerados em sequência; em caso de empate, a divisão dos prêmios continua considerando a pontuação empatada.
 
@@ -34,7 +58,7 @@ Os créditos de teste são separados dos talentos do jogo: cada navegador começ
 
 O organizador participa quando escolhe perguntas de uma seção; com perguntas próprias, apenas organiza. Ele já entra confirmado e apenas os demais participantes precisam confirmar presença. Em ambos os formulários, o participante aparece automaticamente com o nome de usuário da conta. Para uma seção, são selecionadas de 5 a 16 perguntas, respeitando também a quantidade disponível; seções com menos de cinco perguntas ficam indisponíveis. Para perguntas próprias, o limite é de 100. Cada questão tem três segundos de anúncio, quatro segundos de leitura e até 15 segundos para responder. A barra de tempo é exibida somente durante a escolha da resposta. Quando todos respondem ou o tempo acaba, a resposta correta é destacada durante dois segundos. Uma resposta correta vale de 15 a 1 ponto conforme o tempo restante; respostas erradas e não respondidas valem zero. O ranking mostra um pódio das três primeiras posições por três segundos entre as perguntas e antes do resultado.
 
-Com dois ou três jogadores, o prêmio integral vai ao primeiro; com quatro ou mais, o valor arrecadado é dividido em 50%, 35% e 15%. Jogadores empatados dividem o total das posições que ocupam; quando necessário, centavos restantes são distribuídos por ordem alfabética. O pódio é revelado de trás para frente. Os resultados e saldos de teste ficam no arquivo `desafios-local.json` na pasta `.meu-farol` do usuário do computador. Limpar os dados do navegador gera uma nova identidade de teste. Esta implementação local não tem autenticação nem proteção contra manipulação e não deve ser usada com créditos reais; a integração segura ficará para o Supabase.
+Com dois ou três jogadores, o prêmio integral vai ao primeiro; com quatro ou mais, o valor arrecadado é dividido em 50%, 35% e 15%. Jogadores empatados dividem o total das posições que ocupam; quando necessário, centavos restantes são distribuídos por ordem alfabética. O pódio é revelado de trás para frente. Os resultados e saldos de teste ficam no arquivo `desafios-local.json` na pasta `.meu-farol` do usuário do computador. Limpar os dados do navegador gera uma nova identidade de teste. Esta implementação local não tem autenticação nem proteção contra manipulação e não deve ser usada com créditos reais.
 
 ## Ajudas
 
@@ -52,7 +76,7 @@ Os pesos da roleta são configurados em `eliminationWeights` no `app.js`, na ord
 
 ## Distrito
 
-O cadastro exige um nome de usuário único neste navegador: 3–20 caracteres, começando por uma letra, com letras sem acento, números, ponto ou sublinhado. O cadastro permite informar opcionalmente Igreja, Distrito, Campo e União. Selecionar qualquer uma associa o perfil à hierarquia pré-cadastrada: Uniaene, Capoeiruçu, Associação Bahia Sul e União Leste Brasileira. A aba Distrito também permite vincular um perfil existente a essa hierarquia. A pontuação acumulada é exibida localmente; o pódio usa dados fictícios de demonstração e as posições reais globais dependem da integração de autenticação e armazenamento compartilhados.
+O cadastro exige um nome de usuário único neste navegador: 3–20 caracteres, começando por uma letra, com letras sem acento, números, ponto ou sublinhado. O cadastro permite informar opcionalmente Igreja, Distrito, Campo e União. Selecionar qualquer uma associa o perfil à hierarquia pré-cadastrada: Uniaene, Capoeiruçu, Associação Bahia Sul e União Leste Brasileira. A aba Distrito também permite vincular um perfil existente a essa hierarquia. Sem Supabase, a pontuação acumulada é exibida localmente e o pódio usa dados fictícios de demonstração; com Supabase, o ranking mostra as contas reais vinculadas a uma unidade.
 
 ## Estúdio de personagens
 

@@ -78,7 +78,7 @@ test("login preserva a conta cadastrada e restaura 500 talentos", () => {
   const account = { name:"Ana", username:"ana.silva", sex:"female", email:"ana@example.test", password:"teste" };
   let lobby = 0;
   const context = vm.createContext({
-    state, localStorage:{
+    state, gameStorage:{
       setItem(key, value) { entries.set(key, value); }
     },
     closeModal() {}, renderLobby() { lobby++; }
@@ -199,7 +199,7 @@ test("troféus e níveis são calculados separadamente para cada conta", () => {
   const state = { account:{ email:"um@example.test" }, playerName:"Teste", unlockedModes:["PENTATEUCH"] };
   const context = vm.createContext({
     state, modes, bibleBooks, getPlayerAttempts:() => [],
-    localStorage:{
+    gameStorage:{
       getItem:key => entries.get(key) || null,
       setItem(key, value) { entries.set(key, value); }
     }
@@ -520,7 +520,7 @@ test("resposta e parada usam os valores anunciados", () => {
       questions:[null, { correct:"A", difficulty:1, reference:"", explanation:"" }]
     };
     const context = vm.createContext({
-      state, prizes, localStorage:{ setItem() {} },
+      state, prizes, gameStorage:{ setItem() {} },
       document:{ querySelector:() => null, querySelectorAll:() => [] },
       clearQuestionTimer() {}, closeHint() {}, playCorrect() {}, playWrong() {},
       setTimeout(callback) { finish = callback; },
@@ -561,7 +561,7 @@ test("dezesseis acertos creditam 43 talentos e registram a vitória", () => {
   let ended;
   let stored;
   const context = vm.createContext({
-    state, prizes, localStorage:{ setItem(_key, value) { stored = value; } },
+    state, prizes, gameStorage:{ setItem(_key, value) { stored = value; } },
     document:{ querySelector:() => null, querySelectorAll:() => [] },
     clearQuestionTimer() {}, closeHint() {}, playCorrect() {}, playWrong() {},
     setTimeout(callback) { finish = callback; },
@@ -591,15 +591,16 @@ test("reinício da economia apaga valores antigos uma vez sem apagar conta ou pe
     ["biblia_attempts_jogador","histórico"], ["biblia_attempts_jogador_library","biblioteca"],
     ["biblia_attempts_outro","histórico outro jogador"]
   ]);
-  const localStorage = {
+  const gameStorage = {
     get length() { return entries.size; },
     key(index) { return [...entries.keys()][index] ?? null; },
     getItem(key) { return entries.get(key) ?? null; },
     setItem(key, value) { entries.set(key, value); },
     removeItem(key) { entries.delete(key); }
   };
-  const context = vm.createContext({ localStorage });
-  vm.runInContext(section("function resetPreviousEconomy()", "let state ="), context);
+  const context = vm.createContext({ gameStorage });
+  vm.runInContext(section("function resetPreviousEconomy()", "function readStoredState()"), context);
+  context.resetPreviousEconomy();
   assert.deepEqual([...entries.keys()].sort(), ["biblia_account","biblia_economy_reset_v2","biblia_player","biblia_profile"]);
   entries.set("biblia_wallet", "12");
   context.resetPreviousEconomy();
@@ -612,7 +613,7 @@ test("resultado oferece início e nova partida sem pedir novo cadastro", () => {
   const app = { innerHTML:"" };
   let destination = "";
   const context = vm.createContext({
-    state, app, modes:[], questionLevelCounts:[], localStorage:{ setItem() {} },
+    state, app, modes:[], questionLevelCounts:[], gameStorage:{ setItem() {} },
     document:{ querySelector:selector => ({ addEventListener(_event, fn) { handlers[selector] = fn; } }) },
     clearQuestionTimer() {},
     getPlayerAttempts:() => [],
