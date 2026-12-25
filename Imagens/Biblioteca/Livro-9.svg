@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 298.39 526.89">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: #f1c73e;
+      }
+
+      .cls-2 {
+        fill: #f1cf3f;
+      }
+
+      .cls-3 {
+        isolation: isolate;
+      }
+
+      .cls-4 {
+        fill: #846d2f;
+      }
+
+      .cls-5 {
+        fill: #9b8034;
+      }
+
+      .cls-6 {
+        fill: #a28437;
+      }
+
+      .cls-7 {
+        mix-blend-mode: screen;
+        opacity: .3;
+      }
+
+      .cls-8 {
+        fill: #ab9438;
+      }
+
+      .cls-9 {
+        fill: #7b632c;
+      }
+    </style>
+  </defs>
+  <g class="cls-3">
+    <g id="_9" data-name="9">
+      <g>
+        <rect class="cls-5" x="123.23" y="6.08" width="10.1" height="74.62"/>
+        <rect class="cls-4" x="133.33" y="6.08" width="39.43" height="74.62" transform="translate(306.1 86.78) rotate(-180)"/>
+        <rect class="cls-8" x="131.19" y="6.08" width="2.15" height="74.62"/>
+        <g>
+          <rect class="cls-4" x="123.23" y="17.86" width="10.1" height="51.05"/>
+          <rect class="cls-6" x="131.19" y="17.86" width="2.15" height="51.05"/>
+        </g>
+        <g class="cls-7">
+          <rect class="cls-1" x="123.23" y="21.61" width="10.1" height="43.55"/>
+          <rect class="cls-2" x="131.19" y="21.61" width="2.15" height="43.55"/>
+        </g>
+        <rect class="cls-9" x="133.33" y="17.79" width="39.43" height="51.21" transform="translate(306.1 86.78) rotate(-180)"/>
+        <rect class="cls-4" x="133.33" y="21.52" width="39.43" height="43.73" transform="translate(306.1 86.78) rotate(-180)"/>
+      </g>
+    </g>
+  </g>
+</svg>

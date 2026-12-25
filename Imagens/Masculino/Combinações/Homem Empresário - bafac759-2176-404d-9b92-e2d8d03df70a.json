@@ -1,0 +1,129 @@
+{
+  "version": 1,
+  "combination": {
+    "id": "bafac759-2176-404d-9b92-e2d8d03df70a",
+    "name": "Homem Empresário",
+    "selections": {
+      "base": {
+        "builtin": true,
+        "id": null,
+        "name": "Base.svg",
+        "hidden": false
+      },
+      "skin": null,
+      "hair-back": null,
+      "clothes": null,
+      "shirt": {
+        "builtin": false,
+        "id": "pasta:shirt:Terno-1.svg",
+        "name": "Terno-1.svg",
+        "hidden": false
+      },
+      "pants": {
+        "builtin": false,
+        "id": "pasta:pants:Calça-1.svg",
+        "name": "Calça-1.svg",
+        "hidden": false
+      },
+      "shoes": {
+        "builtin": false,
+        "id": "pasta:shoes:Sapato-1.svg",
+        "name": "Sapato-1.svg",
+        "hidden": false
+      },
+      "face": {
+        "builtin": false,
+        "id": "pasta:face:Expressão-Homem-Normal.svg",
+        "name": "Expressão-Homem-Normal.svg",
+        "hidden": false
+      },
+      "nose": {
+        "builtin": false,
+        "id": "pasta:nose:Nariz-1.svg",
+        "name": "Nariz-1.svg",
+        "hidden": false
+      },
+      "mouth": {
+        "builtin": false,
+        "id": "pasta:mouth:Boca-feliz.svg",
+        "name": "Boca-feliz.svg",
+        "hidden": false
+      },
+      "hair-front": {
+        "builtin": false,
+        "id": "pasta:hair-front:Cabelo1.svg",
+        "name": "Cabelo1.svg",
+        "hidden": false
+      },
+      "accessories": {
+        "builtin": false,
+        "id": "pasta:accessories:Óculo-1.svg",
+        "name": "Óculo-1.svg",
+        "hidden": false
+      }
+    }
+  },
+  "original": {
+    "id": "bafac759-2176-404d-9b92-e2d8d03df70a",
+    "name": "Homem Empresário",
+    "selections": {
+      "base": {
+        "builtin": true,
+        "id": null,
+        "name": "Base.svg",
+        "hidden": false
+      },
+      "skin": null,
+      "hair-back": null,
+      "clothes": null,
+      "shirt": {
+        "builtin": false,
+        "id": 8,
+        "name": "Terno-1.svg",
+        "hidden": false
+      },
+      "pants": {
+        "builtin": false,
+        "id": 9,
+        "name": "Calça-1.svg",
+        "hidden": false
+      },
+      "shoes": {
+        "builtin": false,
+        "id": 10,
+        "name": "Sapato-1.svg",
+        "hidden": false
+      },
+      "face": {
+        "builtin": false,
+        "id": 2,
+        "name": "Olho-normal.svg",
+        "hidden": false
+      },
+      "nose": {
+        "builtin": false,
+        "id": 3,
+        "name": "Nariz-1.svg",
+        "hidden": false
+      },
+      "mouth": {
+        "builtin": false,
+        "id": 4,
+        "name": "Boca-feliz.svg",
+        "hidden": false
+      },
+      "hair-front": {
+        "builtin": false,
+        "id": 6,
+        "name": "Cabelo1.svg",
+        "hidden": false
+      },
+      "accessories": {
+        "builtin": false,
+        "id": 7,
+        "name": "Óculo-1.svg",
+        "hidden": false
+      }
+    }
+  }
+}

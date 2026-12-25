@@ -1,0 +1,124 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 596.42 481.63">
+  <defs>
+    <style>
+      .cls-1, .cls-2 {
+        fill: #9e1a16;
+      }
+
+      .cls-1, .cls-3 {
+        mix-blend-mode: screen;
+        opacity: .3;
+      }
+
+      .cls-4 {
+        fill: #a72017;
+      }
+
+      .cls-5 {
+        letter-spacing: 0em;
+      }
+
+      .cls-6 {
+        fill: #f59c4b;
+      }
+
+      .cls-7 {
+        fill: #ee7220;
+      }
+
+      .cls-8 {
+        isolation: isolate;
+      }
+
+      .cls-9 {
+        fill: #f1841e;
+      }
+
+      .cls-10 {
+        fill: #d75214;
+      }
+
+      .cls-11 {
+        fill: #ed6914;
+      }
+
+      .cls-12 {
+        fill: #ee7423;
+      }
+
+      .cls-13 {
+        fill: #b82718;
+      }
+
+      .cls-14 {
+        fill: #ec6922;
+      }
+
+      .cls-15 {
+        fill: #d22f17;
+      }
+
+      .cls-16 {
+        fill: #fff;
+        font-family: MyriadPro-Regular, 'Myriad Pro';
+        font-size: 36px;
+      }
+    </style>
+  </defs>
+  <g class="cls-8">
+    <g id="Camada_1" data-name="Camada 1">
+      <g>
+        <rect class="cls-13" x="232.54" y="260.3" width="50.83" height="221.32"/>
+        <rect class="cls-2" x="283.38" y="260.3" width="121.58" height="221.32" transform="translate(688.33 741.93) rotate(-180)"/>
+        <rect class="cls-15" x="278.38" y="260.3" width="5" height="221.32"/>
+        <g>
+          <rect class="cls-4" x="232.54" y="297.11" width="50.83" height="25"/>
+          <rect class="cls-13" x="278.38" y="297.11" width="5" height="25"/>
+        </g>
+        <g>
+          <rect class="cls-4" x="232.54" y="358.69" width="50.83" height="25"/>
+          <rect class="cls-13" x="278.38" y="358.69" width="5" height="25"/>
+        </g>
+        <g>
+          <rect class="cls-4" x="232.54" y="420.27" width="50.83" height="25"/>
+          <rect class="cls-13" x="278.38" y="420.27" width="5" height="25"/>
+        </g>
+        <g class="cls-3">
+          <rect class="cls-14" x="232.54" y="425.48" width="50.83" height="14.58"/>
+          <rect class="cls-7" x="278.38" y="425.48" width="5" height="14.58"/>
+        </g>
+        <g class="cls-3">
+          <rect class="cls-14" x="232.54" y="302.32" width="50.83" height="14.58"/>
+          <rect class="cls-7" x="278.38" y="302.32" width="5" height="14.58"/>
+        </g>
+        <g class="cls-3">
+          <rect class="cls-14" x="232.54" y="363.9" width="50.83" height="14.58"/>
+          <rect class="cls-7" x="278.38" y="363.9" width="5" height="14.58"/>
+        </g>
+        <g>
+          <rect class="cls-1" x="296.7" y="284.55" width="94.94" height="22.52"/>
+          <rect class="cls-1" x="296.7" y="328.37" width="94.94" height="85.2"/>
+          <rect class="cls-1" x="296.7" y="434.86" width="94.94" height="22.52"/>
+        </g>
+      </g>
+      <text class="cls-16" transform="translate(325.36 377.29)"><tspan class="cls-5" x="0" y="0">g</tspan><tspan x="19.91" y="0">n</tspan></text>
+    </g>
+    <g id="Camada_3" data-name="Camada 3">
+      <g>
+        <rect class="cls-9" x="232.54" y="260.9" width="35.99" height="220.13"/>
+        <rect class="cls-10" x="268.53" y="260.9" width="136.42" height="220.13" transform="translate(673.49 741.93) rotate(-180)"/>
+        <rect class="cls-6" x="263.86" y="260.9" width="4.67" height="220.13"/>
+        <g>
+          <rect class="cls-11" x="232.54" y="291.33" width="35.99" height="17.75"/>
+          <rect class="cls-12" x="263.86" y="291.33" width="4.67" height="17.75"/>
+        </g>
+        <g>
+          <rect class="cls-11" x="232.54" y="360.86" width="35.99" height="97.64"/>
+          <rect class="cls-12" x="263.86" y="360.86" width="4.67" height="97.64"/>
+        </g>
+        <rect class="cls-9" x="276.38" y="328.37" width="119.16" height="100.99"/>
+      </g>
+    </g>
+  </g>
+</svg>

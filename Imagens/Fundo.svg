@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice" width="100%" height="100%">
+  <defs>
+    
+    <linearGradient id="bgBlue" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1E4167" />
+      <stop offset="100%" stop-color="#112A46" />
+    </linearGradient>
+
+    
+    <linearGradient id="lighthouseBeam" x1="100%" y1="50%" x2="0%" y2="50%">
+      <stop offset="0%" stop-color="#FFE066" stop-opacity="0.38" />
+      <stop offset="45%" stop-color="#FFF099" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#FFF5B8" stop-opacity="0" />
+    </linearGradient>
+
+    
+    <radialGradient id="ambientGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFE066" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#FFE066" stop-opacity="0" />
+    </radialGradient>
+
+    <style>
+      /* Origem afastada ~20% (80px) para fora da borda direita do quadrado */
+      .beam-rotor {
+        transform-origin: 480px 200px;
+        animation: lighthouseUpDown 12s ease-in-out infinite;
+      }
+
+      .ambient-pulse {
+        animation: glowFade 12s ease-in-out infinite;
+      }
+
+      /* Ciclo: Alto -&gt; Desce -&gt; Espera embaixo -&gt; Sobe -&gt; Repete */
+      @keyframes lighthouseUpDown {
+        0%   { transform: rotate(28deg); opacity: 0.9; }
+        32%  { transform: rotate(-28deg); opacity: 1; }   /* Desceu */
+        54%  { transform: rotate(-28deg); opacity: 1; }   /* Espera um pouco embaixo */
+        86%  { transform: rotate(28deg); opacity: 0.9; }  /* Sobe novamente */
+        100% { transform: rotate(28deg); opacity: 0.9; }  /* Pausa breve no topo antes de repetir */
+      }
+
+      @keyframes glowFade {
+        0%, 100% { opacity: 0.35; }
+        32%, 54% { opacity: 0.8; }
+        86%      { opacity: 0.35; }
+      }
+    </style>
+  </defs>
+
+  
+  <rect x="0" y="0" width="400" height="400" fill="url(#bgBlue)" />
+
+  
+  <circle class="ambient-pulse" cx="200" cy="200" r="240" fill="url(#ambientGlow)" />
+
+  
+  <g class="beam-rotor">
+    
+    <polygon points="480,185 -120,45 -120,355 480,215" fill="url(#lighthouseBeam)" />
+    
+    <polygon points="480,193 -120,125 -120,275 480,207" fill="url(#lighthouseBeam)" />
+  </g>
+</svg>

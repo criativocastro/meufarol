@@ -1,0 +1,224 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const source = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
+function section(start, end) {
+  const first = source.indexOf(start);
+  const last = source.indexOf(end, first);
+  assert(first >= 0 && last > first, `Trecho não encontrado: ${start}`);
+  return source.slice(first, last);
+}
+const message = "Saldo insuficiente. Acerte mais perguntas para ganhar mais talentos!";
+const messageCode = section("function showInsufficientBalance(", "function unlockMode(");
+const pricingCode = section("function formatTalents(", "function modeOptionsMarkup()");
+const customizationCostCode = section("const characterCustomizationCost =", "const questionLevelCounts");
+const librarySource = fs.readFileSync(path.join(__dirname, "..", "library.js"), "utf8");
+const bookAccessCode = librarySource.slice(librarySource.indexOf("function bookSectionUnlocked("), librarySource.indexOf("const paintings"));
+const modes = [
+  "PENTATEUCH","HISTORY","POETRY","MAJOR","MINOR","GOSPEL_ACTS","PAULINE","GENERAL","REVELATION"
+].map(value => ({ value, books:[] }));
+
+test("compra de livro respeita preço por capítulo e saldo disponível", () => {
+  for (const balance of [49.99, 50]) {
+    const alert = { hidden:true };
+    const productButton = {
+      dataset:{ product:"book" },
+      addEventListener(_event, handler) { this.click = handler; },
+      closest() { return { querySelector:() => alert }; }
+    };
+    const data = { books:[], paintings:[] };
+    const state = { wallet:balance, inventory:{}, profile:{}, unlockedModes:["PENTATEUCH"] };
+    let markup;
+    let saved = false;
+    const context = vm.createContext({
+      state, modes:[{ value:"PENTATEUCH", name:"Pentateuco", books:["Livro"] }],
+      bibleBooks:[{ id:"book", name:"Livro", section:"Pentateuco", chapters:50, price:50 }], paintings:[],
+      getLibraryData:() => data,
+      saveLibraryData() { saved = true; },
+      escapeHtml:value => value,
+      localStorage:{ setItem() {} },
+      showModal(content) { markup = content; },
+      document:{
+        querySelector(selector) {
+          if (selector === ".shop-modal") return { parentElement:{ classList:{ add() {} } } };
+          return { addEventListener() {} };
+        },
+        querySelectorAll(selector) { return selector === ".shop-buy" ? [productButton] : []; }
+      }
+    });
+    vm.runInContext(bookAccessCode + pricingCode + messageCode + section("function openShop(", "function getPlayerAttemptKey()"), context);
+    context.openShop("books");
+    assert.match(markup, /50,00/);
+    if (balance < 50) assert.match(markup, /data-product="book"\s*>/);
+    productButton.click();
+    assert.equal(state.wallet, balance < 50 ? 49.99 : 0);
+    assert.equal(saved, balance >= 50);
+    assert.equal(data.books.length, balance >= 50 ? 1 : 0);
+    if (balance < 50) {
+      assert.equal(alert.hidden, false);
+      assert.equal(alert.textContent, message);
+    }
+  }
+});
+
+test("livro bloqueado não pode ser comprado até desbloquear sua seção", () => {
+  const alert = { hidden:true };
+  const productButton = {
+    dataset:{ product:"book" },
+    addEventListener(_event, handler) { this.click = handler; },
+    closest() { return { querySelector:() => alert }; }
+  };
+  const data = { books:[], paintings:[] };
+  const state = { wallet:25, inventory:{}, profile:{}, unlockedModes:["PENTATEUCH"] };
+  let markup;
+  const context = vm.createContext({
+    state, modes:[{ value:"HISTORY", name:"Livros Históricos", books:["Josué"] }],
+    bibleBooks:[{ id:"book", name:"Josué", section:"Livros Históricos", chapters:24, price:24 }], paintings:[],
+    getLibraryData:() => data, saveLibraryData() {}, escapeHtml:value => value,
+    localStorage:{ setItem() {} }, showModal(content) { markup = content; },
+    document:{
+      querySelector(selector) {
+        if (selector === ".shop-modal") return { parentElement:{ classList:{ add() {} } } };
+        return { addEventListener() {} };
+      },
+      querySelectorAll:selector => selector === ".shop-buy" ? [productButton] : []
+    }
+  });
+  vm.runInContext(bookAccessCode + pricingCode + messageCode + section("function openShop(", "function getPlayerAttemptKey()"), context);
+  context.openShop("books");
+  assert.match(markup, /data-product="book" disabled>♛ 24,00 · Seção bloqueada/);
+  productButton.click();
+  assert.equal(state.wallet, 25);
+  assert.equal(data.books.length, 0);
+  assert.equal(alert.hidden, false);
+  assert.match(alert.textContent, /Desbloqueie Livros Históricos/);
+  state.unlockedModes.push("HISTORY");
+  productButton.click();
+  assert.equal(state.wallet, 1);
+  assert.deepEqual(data.books, ["book"]);
+});
+
+test("livro comprado permanece guardado, mas só pode ser lido após desbloquear a seção", async () => {
+  const book = { id:"book", name:"Josué", section:"Livros Históricos" };
+  const state = { unlockedModes:["PENTATEUCH"] };
+  const data = { books:["book"] };
+  const content = { isConnected:true, closest:() => ({ classList:{ add() {} } }) };
+  let markup;
+  let requests = 0;
+  const context = vm.createContext({
+    state, modes:[{ value:"HISTORY", name:"Livros Históricos", books:["Josué"] }],
+    bibleBooks:[book], getLibraryData:() => data, escapeHtml:value => value,
+    showModal(value) { markup = value; }, closeModal() {},
+    document:{ querySelector:selector => selector === "#bookContent" ? content : { addEventListener() {} } },
+    async fetch() { requests++; return { ok:true, async json() { return { Josué:[{ title:"Resumo", text:"Conteúdo" }] }; } }; }
+  });
+  vm.runInContext("let bookIntroductions;\n" + bookAccessCode + librarySource.slice(librarySource.indexOf("async function openStudyBook(")), context);
+  await context.openStudyBook("book");
+  assert.match(markup, /Seção bloqueada/);
+  assert.equal(requests, 0);
+  assert.deepEqual(data.books, ["book"]);
+  state.unlockedModes.push("HISTORY");
+  await context.openStudyBook("book");
+  assert.match(markup, /book-reader/);
+  assert.match(content.innerHTML, /Conteúdo/);
+  assert.equal(requests, 1);
+});
+
+test("desbloqueio informa saldo insuficiente e aceita o saldo exato", () => {
+  for (const balance of [49.99, 50]) {
+    const alert = { hidden:true };
+    const buttons = {};
+    const state = { wallet:balance, unlockedModes:["PENTATEUCH"] };
+    let closed = false;
+    const context = vm.createContext({
+      state, modes, showModal() {}, closeModal() { closed = true; },
+      updateAggregateModes() {}, renderLobby() {}, localStorage:{ setItem() {} },
+      document:{
+        querySelector(selector) {
+          if (selector === "#unlockBalanceMessage") return alert;
+          return buttons[selector] ||= { addEventListener(_event, handler) { this.click = handler; } };
+        }
+      }
+    });
+    vm.runInContext(pricingCode + section("function showInsufficientBalance(", "function ensurePlayerThenStart()"), context);
+    context.unlockMode("HISTORY");
+    buttons["#confirmUnlock"].click();
+    assert.equal(closed, balance >= 50);
+    assert.equal(state.wallet, balance >= 50 ? 0 : 49.99);
+    assert.equal(state.unlockedModes.length, balance >= 50 ? 2 : 1);
+    if (balance < 50) {
+      assert.equal(alert.textContent, message);
+      assert.equal(alert.hidden, false);
+    }
+  }
+});
+
+test("preços de seção progridem por compra e preservam centavos", () => {
+  const state = { wallet:86.5, unlockedModes:["PENTATEUCH","HISTORY","POETRY","MAJOR","AT"] };
+  const buttons = {};
+  const context = vm.createContext({
+    state, modes, showModal() {}, closeModal() {}, updateAggregateModes() {}, renderLobby() {},
+    localStorage:{ setItem() {} },
+    document:{ querySelector:selector => buttons[selector] ||= { addEventListener(_event, handler) { this.click = handler; } } }
+  });
+  vm.runInContext(pricingCode + section("function showInsufficientBalance(", "function ensurePlayerThenStart()"), context);
+  assert.equal(context.nextSectionPrice(), 86.4);
+  assert.equal(context.formatTalents(context.nextSectionPrice()), "86,40");
+  context.unlockMode("MINOR");
+  buttons["#confirmUnlock"].click();
+  assert.equal(state.wallet, 0.1);
+  assert.equal(context.nextSectionPrice(), 103.68);
+});
+
+test("preços dos 66 livros correspondem ao número de capítulos", () => {
+  const context = vm.createContext({ cryptoId:name => name });
+  const books = vm.runInContext(librarySource.slice(0, librarySource.indexOf("const paintings")) + "bibleBooks", context);
+  assert.equal(books.length, 66);
+  assert.equal(new Set(books.map(book => book.id)).size, 66);
+  assert.deepEqual(Array.from(books.slice(0, 5), book => book.price), [50,40,27,36,34]);
+  assert.equal(books[0].name, "Gênesis");
+  assert.equal(books[5].name, "Josué");
+  assert.equal(books.find(book => book.name === "Salmos").price, 150);
+  assert.equal(books.find(book => book.name === "Judas").price, 1);
+  assert.ok(books.every(book => book.price === book.chapters));
+});
+
+test("alteração de personagem custa 20 por opção e respeita o saldo", () => {
+  for (const { balance, changes } of [{ balance:19, changes:1 }, { balance:20, changes:1 }, { balance:39, changes:2 }, { balance:40, changes:2 }]) {
+    const alert = { hidden:true };
+    const buttons = {};
+    const state = {
+      wallet:balance, characterEditMode:"edit",
+      characterOriginalProfile:{ sex:"male", male:{ base:"old" }, female:{} },
+      characterPendingProfile:{ sex:changes === 2 ? "female" : "male", male:{ base:"new" }, female:{} }
+    };
+    let saved = false;
+    const context = vm.createContext({
+      state, structuredClone, svgCatalogs:{ male:{ files:[] }, female:{ files:[] } },
+      svgCharacterSlots:[{ id:"base" }],
+      svgSelections:(profile, sex) => profile[sex],
+      svgDefaultFace:() => "",
+      localStorage:{ setItem() { saved = true; } }, renderLobby() {},
+      document:{
+        querySelectorAll:() => [],
+        querySelector(selector) {
+          if (selector === "#characterBalanceMessage") return alert;
+          if (selector === ".character-panel") return { classList:{ add() {} } };
+          return buttons[selector] ||= { addEventListener(_event, handler) { this.click = handler; } };
+        }
+      }
+    });
+    vm.runInContext(customizationCostCode + messageCode + section("function bindCharacterCustomizer()", "function refreshCharacterPreview()"), context);
+    context.bindCharacterCustomizer();
+    buttons["#characterReady"].click();
+    if (balance < changes * 20) {
+      assert.equal(alert.textContent, message);
+      assert.equal(alert.hidden, false);
+    }
+    assert.equal(state.wallet, balance < changes * 20 ? balance : 0);
+    assert.equal(saved, balance >= changes * 20);
+  }
+});

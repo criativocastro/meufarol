@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Camada_2" xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 534 630.38">
+  <!-- Generator: Adobe Illustrator 30.8.3, SVG Export Plug-In . SVG Version: 2.1.4 Build 7)  -->
+  <defs>
+    <style>
+      .st0, .st1 {
+        fill: none;
+        stroke: #ec7f02;
+        stroke-miterlimit: 10;
+        stroke-width: 1.13px;
+      }
+
+      .st1 {
+        stroke-linecap: round;
+      }
+    </style>
+  </defs>
+  <circle class="st0" cx="243.71" cy="113.39" r="17.87"/>
+  <circle class="st0" cx="292.14" cy="113.39" r="17.87"/>
+  <path class="st0" d="M261.14,117.07c2.19-10.5,11.01-10.43,13.56,0"/>
+  <line class="st1" x1="225.68" y1="112.19" x2="210.76" y2="97.73"/>
+  <line class="st1" x1="310.31" y1="112.19" x2="325.23" y2="97.73"/>
+</svg>

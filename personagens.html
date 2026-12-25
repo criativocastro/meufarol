@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#08182D" />
+    <title>Estúdio de Personagens · Meu Farol</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="personagens.css" />
+    <link rel="stylesheet" href="device-preview.css" />
+    <script src="personagens.js" defer></script>
+    <script src="device-preview.js" defer></script>
+  </head>
+  <body>
+    <header class="studio-header">
+      <a class="studio-back" href="./" aria-label="Voltar ao Meu Farol">← Meu Farol</a>
+      <div class="studio-brand"><span>▣</span><strong>ESTÚDIO DE PERSONAGENS</strong></div>
+      <span class="studio-local-tag">PRÉVIA LOCAL</span>
+    </header>
+    <main class="studio-layout">
+      <section class="studio-preview-panel">
+        <header class="panel-heading">
+          <div>
+            <span class="eyebrow">MONTAGEM VISUAL</span>
+            <h1>Monte e combine camadas</h1>
+            <p>Adicione SVGs alinhados no mesmo artboard, pelas pastas ou pelos campos abaixo.</p>
+          </div>
+          <button class="studio-reset" id="resetStudio" type="button">Restaurar prévia</button>
+        </header>
+        <div class="preview-toolbar">
+          <div class="combination-picker">
+            <label for="combinationSelect">Combinações salvas</label>
+            <select id="combinationSelect" aria-label="Combinações salvas"></select>
+            <span id="combinationLabel">Carregando exemplo…</span>
+          </div>
+          <div class="combination-controls">
+            <button id="previousCombination" type="button" aria-label="Combinação anterior">←</button>
+            <button id="nextCombination" type="button" aria-label="Próxima combinação">→</button>
+          </div>
+        </div>
+        <form class="combination-save" id="combinationForm">
+          <label for="combinationName">Nome da combinação</label>
+          <input id="combinationName" type="text" maxlength="60" placeholder="Ex.: Homem Empresário" required />
+          <button type="submit" id="saveCombination">Salvar combinação</button>
+          <button type="button" id="deleteCombination">Excluir combinação</button>
+        </form>
+        <p class="combination-message" id="combinationMessage" role="status"></p>
+        <p class="combination-message" id="combinationStorageStatus" role="status"></p>
+        <div class="preview-stage" id="previewStage">
+          <div class="stage-grid" aria-hidden="true"></div>
+          <div class="character-layers" id="characterLayers"></div>
+          <div class="preview-empty" id="previewEmpty">
+            <span>＋</span>
+            <strong>Adicione um SVG base</strong>
+            <small>Adicione um modelo ou restaure o exemplo.</small>
+          </div>
+        </div>
+        <footer class="preview-footer">
+          <span class="status-dot"></span>
+          <span id="previewStatus" role="status">Lendo o modelo do sistema…</span>
+        </footer>
+        <section class="studio-items" aria-labelledby="itemsHeading">
+          <h2 id="itemsHeading">Peças adicionadas</h2>
+          <p>Abra as categorias para ocultar ou excluir peças anexadas. Para remover peças de pastas, retire os arquivos das pastas.</p>
+          <div class="studio-items-list" id="studioItems"></div>
+        </section>
+      </section>
+
+      <aside class="studio-sidebar">
+        <div class="sidebar-heading">
+          <span class="eyebrow">ARQUIVOS SVG</span>
+          <h2>Organização das peças</h2>
+          <p>Coloque os SVGs nas pastas do sexo escolhido ou anexe opções por camada. Cada sexo tem sua própria pasta de combinações.</p>
+        </div>
+        <div class="layer-list" id="layerList"></div>
+        <div class="studio-guidelines">
+          <strong>Dica para encaixe perfeito</strong>
+          <p>Exporte todas as peças com o mesmo <code>viewBox</code>, fundo transparente e posição original preservada.</p>
+        </div>
+        <div class="sidebar-actions">
+          <button class="export-button" id="exportManifest" type="button">Baixar catálogo JSON</button>
+          <small id="folderStatus" role="status">Verificando pastas de personagens…</small>
+          <small id="storageStatus" role="status">Carregando peças salvas neste navegador…</small>
+          <small>O catálogo JSON lista nomes e camadas, mas não contém os arquivos SVG.</small>
+        </div>
+      </aside>
+    </main>
+  </body>
+</html>

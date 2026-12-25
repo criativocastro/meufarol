@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 298.39 526.89">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: #a92a1d;
+      }
+
+      .cls-2 {
+        fill: #b8361e;
+      }
+
+      .cls-3 {
+        fill: #ee7630;
+      }
+
+      .cls-4 {
+        isolation: isolate;
+      }
+
+      .cls-5 {
+        fill: #f07e2e;
+      }
+
+      .cls-6 {
+        fill: #9e271c;
+      }
+
+      .cls-7 {
+        fill: #d23e24;
+      }
+
+      .cls-8 {
+        mix-blend-mode: screen;
+        opacity: .3;
+      }
+    </style>
+  </defs>
+  <g class="cls-4">
+    <g id="_5" data-name="5">
+      <g>
+        <rect class="cls-2" x="190.15" width="18.54" height="80.7"/>
+        <rect class="cls-6" x="208.68" width="22.61" height="80.7" transform="translate(439.97 80.7) rotate(-180)"/>
+        <rect class="cls-7" x="206.86" width="1.82" height="80.7"/>
+        <g>
+          <rect class="cls-1" x="190.15" y="13.42" width="18.54" height="9.12"/>
+          <rect class="cls-2" x="206.86" y="13.42" width="1.82" height="9.12"/>
+        </g>
+        <g>
+          <rect class="cls-1" x="190.15" y="35.87" width="18.54" height="9.12"/>
+          <rect class="cls-2" x="206.86" y="35.87" width="1.82" height="9.12"/>
+        </g>
+        <g>
+          <rect class="cls-1" x="190.15" y="58.33" width="18.54" height="9.12"/>
+          <rect class="cls-2" x="206.86" y="58.33" width="1.82" height="9.12"/>
+        </g>
+        <g class="cls-8">
+          <rect class="cls-3" x="190.15" y="60.23" width="18.54" height="5.32"/>
+          <rect class="cls-5" x="206.86" y="60.23" width="1.82" height="5.32"/>
+        </g>
+        <g class="cls-8">
+          <rect class="cls-3" x="190.15" y="15.32" width="18.54" height="5.32"/>
+          <rect class="cls-5" x="206.86" y="15.32" width="1.82" height="5.32"/>
+        </g>
+        <g class="cls-8">
+          <rect class="cls-3" x="190.15" y="37.77" width="18.54" height="5.32"/>
+          <rect class="cls-5" x="206.86" y="37.77" width="1.82" height="5.32"/>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

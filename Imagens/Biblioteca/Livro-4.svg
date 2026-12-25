@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="_4" data-name="4" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 298.39 526.89">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: #b25327;
+      }
+
+      .cls-2 {
+        fill: #c35c29;
+      }
+
+      .cls-3 {
+        fill: #e16e2b;
+      }
+
+      .cls-4 {
+        fill: #c56128;
+      }
+
+      .cls-5 {
+        fill: #b05226;
+      }
+    </style>
+  </defs>
+  <rect class="cls-4" x="215.32" width="8.57" height="80.7"/>
+  <rect class="cls-5" x="223.89" width="37.85" height="80.7" transform="translate(485.63 80.7) rotate(-180)"/>
+  <rect class="cls-3" x="222.07" width="1.82" height="80.7"/>
+  <g>
+    <rect class="cls-1" x="215.32" y="13.42" width="8.57" height="9.12"/>
+    <rect class="cls-2" x="222.07" y="13.42" width="1.82" height="9.12"/>
+  </g>
+  <g>
+    <rect class="cls-1" x="215.32" y="35.87" width="8.57" height="9.12"/>
+    <rect class="cls-2" x="222.07" y="35.87" width="1.82" height="9.12"/>
+  </g>
+  <g>
+    <rect class="cls-1" x="215.32" y="58.33" width="8.57" height="9.12"/>
+    <rect class="cls-2" x="222.07" y="58.33" width="1.82" height="9.12"/>
+  </g>
+</svg>

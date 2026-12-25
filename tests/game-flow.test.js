@@ -1,0 +1,636 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+const source = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
+const section = (start, end) => {
+  const first = source.indexOf(start);
+  const last = source.indexOf(end, first);
+  assert(first >= 0 && last > first, `Trecho não encontrado: ${start}`);
+  return source.slice(first, last);
+};
+const valuesCode = section("function currentQuestionValues()", "function renderGame()");
+const prizes = vm.runInNewContext(section("const prizes = ", "const questionLevelCounts") + "prizes");
+const modes = vm.runInNewContext(section("const modes = [", "const defaultDistrictUnits") + "modes");
+const librarySource = fs.readFileSync(path.join(__dirname, "..", "library.js"), "utf8");
+const bibleBooks = vm.runInNewContext(
+  section("function cryptoId(text)", "function resetPreviousEconomy()") +
+  librarySource.slice(0, librarySource.indexOf("const paintings")) + "bibleBooks"
+);
+const bookAccessCode = librarySource.slice(librarySource.indexOf("function bookSectionUnlocked("), librarySource.indexOf("const paintings"));
+
+test("cada livro possui ícone e variação própria dentro da paleta da seção", () => {
+  const appearanceCode = librarySource.slice(
+    librarySource.indexOf("const bookSections ="),
+    librarySource.indexOf("function bookSectionUnlocked(")
+  );
+  const context = vm.createContext({ cryptoId:name => name });
+  vm.runInContext(`${appearanceCode}; icons = bookIcons; appearances = bibleBooks.map(bookAppearance);`, context);
+  assert.equal(Object.keys(context.icons).length, 66);
+  assert.equal(new Set(context.appearances.map(item => item.style)).size, 66);
+  assert(context.appearances.every(item => item.icon && item.style.includes("--book-one:hsl(")));
+});
+
+test("biblioteca começa na coleção sem o cenário ilustrado", () => {
+  const renderCode = librarySource.slice(
+    librarySource.indexOf("function renderLibrary()"),
+    librarySource.indexOf("async function openStudyBook(")
+  );
+  const handlers = {};
+  const app = { innerHTML:"" };
+  const context = vm.createContext({
+    state:{ screen:"lobby", wallet:0, unlockedModes:["PENTATEUCH"] },
+    data:null,
+    modes:[],
+    bookSections:[["Pentateuco",[]]],
+    bibleBooks:[],
+    trophyLevels:[],
+    getLibraryData:() => ({ books:[], sectionWins:{}, trophies:{} }),
+    formatTalents:value => String(value),
+    escapeHtml:value => value,
+    bookSectionUnlocked:() => true,
+    renderLobby() {}, openShop() {}, openStudyBook() {},
+    app,
+    document:{
+      querySelector(selector) {
+        if (!handlers[selector]) handlers[selector] = { addEventListener() {} };
+        return handlers[selector];
+      },
+      querySelectorAll:() => []
+    }
+  });
+  vm.runInContext(`${renderCode}; renderLibrary();`, context);
+  assert.match(app.innerHTML, /COLEÇÃO/);
+  assert.doesNotMatch(app.innerHTML, /office-scene|office-avatar|office-background|office-trophy-row/);
+});
+
+test("login preserva a conta cadastrada e restaura 500 talentos", () => {
+  const entries = new Map();
+  const state = {
+    playerName:"",
+    profile:{ sex:"female" },
+    wallet:12,
+    loggedIn:false,
+    profileConfigured:false
+  };
+  const account = { name:"Ana", username:"ana.silva", sex:"female", email:"ana@example.test", password:"teste" };
+  let lobby = 0;
+  const context = vm.createContext({
+    state, localStorage:{
+      setItem(key, value) { entries.set(key, value); }
+    },
+    closeModal() {}, renderLobby() { lobby++; }
+  });
+  vm.runInContext(section("function finishAccountLogin(", "function openAccountFlow("), context);
+  context.finishAccountLogin(account);
+  assert.equal(state.playerName, "Ana");
+  assert.equal(state.wallet, 500);
+  assert.equal(state.loggedIn, true);
+  assert.equal(entries.get("biblia_wallet"), "500");
+  assert.equal(lobby, 1);
+  assert.equal(JSON.parse(entries.get("biblia_account")).username, "jogador".replace("jogador","ana.silva"));
+});
+
+test("avatar abre opções de personalização e preserva edição do jogador", () => {
+  const elements = new Map();
+  const element = selector => {
+    if (!elements.has(selector)) {
+      elements.set(selector, {
+        hidden:selector === "#profileMenu",
+        handlers:{},
+        attributes:{},
+        addEventListener(event, callback) { this.handlers[event] = callback; },
+        setAttribute(name, value) { this.attributes[name] = value; },
+        focus() { this.focused = true; }
+      });
+    }
+    return elements.get(selector);
+  };
+  const app = { innerHTML:"" };
+  let action;
+  const context = vm.createContext({
+    app, state:{ wallet:0, sound:false, account:{ username:"ana.silva" }, loggedIn:true }, formatTalents:value => String(value),
+    getLibraryData:() => ({}), playerTrophyProgress:() => ({ level:"II", earned:1, maximum:36 }),
+    document:{ querySelector:element },
+    updateAggregateModes() {}, getPlayerAttempts:() => [],
+    interfaceIcon:() => "", avatarMarkup:() => "", modeOptionsMarkup:() => "", escapeHtml:value => value,
+    bindModeOptions() {}, playOpening() {},
+    renderModeSelection() {}, editPlayerName() { action = "editar"; },
+    toggleSound() {}, renderPerformance() {}, renderLibrary() {}, renderDistrict() {},
+    openCharacterCustomizer(mode) { action = mode; }
+  });
+  vm.runInContext(section("function renderLobby()", "function normalizeUsername("), context);
+  context.renderLobby();
+  assert.match(app.innerHTML, /Nível II · 1\/36/);
+  assert.match(app.innerHTML, /class="player-level">Nível II/);
+  assert.match(app.innerHTML, /id="profileMenu" hidden>[\s\S]*id="navCharacterStudio" href="personagens\.html"/);
+  assert.match(app.innerHTML, /profile-menu-username">@ana\.silva/);
+  assert.match(app.innerHTML, /id="logoutAccount">Sair da conta/);
+  assert.doesNotMatch(app.innerHTML.split('<div class="nav-profile">')[0], /id="navCharacterStudio"/);
+  const toggle = element("#profileMenuToggle");
+  const menu = element("#profileMenu");
+  toggle.handlers.click();
+  assert.equal(menu.hidden, false);
+  assert.equal(toggle.attributes["aria-expanded"], "true");
+  element(".dashboard-app").handlers.keydown({ key:"Escape" });
+  assert.equal(menu.hidden, true);
+  assert.equal(toggle.focused, true);
+  toggle.handlers.click();
+  element(".dashboard-app").handlers.click({ target:{ closest:() => null } });
+  assert.equal(menu.hidden, true);
+  element("#customizeCharacter").handlers.click();
+  assert.equal(action, "edit");
+  element("#editName").handlers.click();
+  assert.equal(action, "editar");
+});
+
+test("níveis exigem troféus em ordem e contam até 36", () => {
+  const sections = ["PENTATEUCH","HISTORY","POETRY","MAJOR","MINOR","GOSPEL_ACTS","PAULINE","GENERAL","REVELATION"];
+  const context = vm.createContext({ modes, bibleBooks, state:{ unlockedModes:sections } });
+  vm.runInContext(bookAccessCode + librarySource.slice(librarySource.indexOf("const trophyLevels"), librarySource.indexOf("function libraryStorageKey()")), context);
+  const numerals = ["II","III","IV","V","VI","VII","VIII","IX","X"];
+  const data = { sectionWins:{ HISTORY:3 }, trophies:{}, books:bibleBooks.map(book => book.id) };
+  assert.equal(context.playerTrophyProgress(data).level, "I");
+  sections.forEach((section, index) => {
+    data.sectionWins = Object.fromEntries(sections.map((key, position) => [key, position < index ? 3 : position === index ? 1 : 3]));
+    assert.equal(context.playerTrophyProgress(data).level, numerals[index]);
+    data.sectionWins[section] = 3;
+    for (const later of sections.slice(index + 1)) data.sectionWins[later] = 0;
+    assert.equal(context.playerTrophyProgress(data).level, numerals[index]);
+  });
+  data.sectionWins = Object.fromEntries([...sections, "AT", "NT", "ALL"].map(section => [section, 10]));
+  const complete = context.playerTrophyProgress(data);
+  assert.equal(complete.level, "X");
+  assert.equal(complete.earned, 36);
+  assert.equal(complete.maximum, 36);
+  data.sectionWins = { HISTORY:1 };
+  data.trophies = { PENTATEUCH:["Fácil","Moderado","Difícil"] };
+  const preserved = context.playerTrophyProgress(data);
+  assert.equal(preserved.level, "III");
+  assert.equal(preserved.earned, 4);
+});
+
+test("nível exige todos os livros de cada seção correspondente", () => {
+  const state = { unlockedModes:["PENTATEUCH","HISTORY"] };
+  const context = vm.createContext({ modes, bibleBooks, state });
+  vm.runInContext(bookAccessCode + librarySource.slice(librarySource.indexOf("const trophyLevels"), librarySource.indexOf("function libraryStorageKey()")), context);
+  const pentateuch = bibleBooks.filter(book => book.section === "Pentateuco");
+  const history = bibleBooks.filter(book => book.section === "Livros Históricos");
+  const data = {
+    sectionWins:{ PENTATEUCH:3, HISTORY:1 }, trophies:{},
+    books:[...pentateuch.slice(0, -1), ...history].map(book => book.id)
+  };
+  assert.equal(context.playerTrophyProgress(data).level, "I");
+  data.books.push(pentateuch.at(-1).id);
+  data.books = data.books.filter(id => id !== history.at(-1).id);
+  assert.equal(context.playerTrophyProgress(data).level, "II");
+  data.books.push(history.at(-1).id);
+  assert.equal(context.playerTrophyProgress(data).level, "III");
+  state.unlockedModes = ["PENTATEUCH"];
+  assert.equal(context.playerTrophyProgress(data).level, "II");
+  state.unlockedModes.push("HISTORY");
+  assert.equal(context.playerTrophyProgress(data).level, "III");
+});
+
+test("troféus e níveis são calculados separadamente para cada conta", () => {
+  const entries = new Map();
+  const state = { account:{ email:"um@example.test" }, playerName:"Teste", unlockedModes:["PENTATEUCH"] };
+  const context = vm.createContext({
+    state, modes, bibleBooks, getPlayerAttempts:() => [],
+    localStorage:{
+      getItem:key => entries.get(key) || null,
+      setItem(key, value) { entries.set(key, value); }
+    }
+  });
+  vm.runInContext(
+    section("function getPlayerAttemptKey()", "function getPlayerAttempts()") +
+    bookAccessCode +
+    librarySource.slice(librarySource.indexOf("const trophyLevels"), librarySource.indexOf("function renderPerformance()")),
+    context
+  );
+  context.awardSectionVictory("PENTATEUCH");
+  const library = context.getLibraryData();
+  library.books = bibleBooks.filter(book => book.section === "Pentateuco").map(book => book.id);
+  context.saveLibraryData(library);
+  assert.equal(context.playerTrophyProgress(context.getLibraryData()).level, "II");
+  state.account.email = "dois@example.test";
+  assert.equal(context.playerTrophyProgress(context.getLibraryData()).level, "I");
+  state.account.email = "um@example.test";
+  assert.equal(context.playerTrophyProgress(context.getLibraryData()).level, "II");
+});
+
+test("valores da primeira, segunda e última perguntas seguem a pontuação", () => {
+  const state = { level:0, score:0 };
+  const context = vm.createContext({ state, prizes });
+  vm.runInContext(valuesCode, context);
+  const values = () => ({ ...context.currentQuestionValues() });
+  assert.deepEqual(values(), { correct:1, stop:0, wrong:0 });
+  Object.assign(state, { level:1, score:1 });
+  assert.deepEqual(values(), { correct:2, stop:1, wrong:0 });
+  Object.assign(state, { level:15, score:35 });
+  assert.deepEqual(values(), { correct:43, stop:35, wrong:0 });
+});
+
+test("dica mostra respostas com o personagem de amostra e fecha sem interromper o tempo", () => {
+  const question = { book:"Gênesis", correct:"A", options:["Um","Dois","Três","Quatro"] };
+  const state = { level:0, confirmed:false, secondsLeft:20, questions:[question], lifelines:{ hint:true } };
+  const feedback = { className:"", innerHTML:"" };
+  const classes = new Set();
+  const area = { classList:{ add:name => classes.add(name), remove:name => classes.delete(name) } };
+  const closeButton = { addEventListener(_event, fn) { this.click = fn; } };
+  const hintButton = {};
+  const hintSampleProfile = { sex:"male" };
+  let samples = 0;
+  const context = vm.createContext({
+    state, hintSampleProfile,
+    modes:[
+      { books:["Gênesis"], hintCharacter:{ name:"Asenate" } },
+      { books:["Êxodo"], hintCharacter:{ name:"Outro" } }
+    ],
+    document:{
+      querySelector(selector) {
+        if (selector === "#characterFeedback") return feedback;
+        if (selector === ".quiz-lifeline-area") return area;
+        if (selector === "#hintLifeline") return hintButton;
+        if (selector === "#closeHint") return closeButton;
+        if (selector.startsWith(".option")) return { disabled:false };
+        throw new Error(`Seletor inesperado: ${selector}`);
+      }
+    },
+    avatarMarkup(_emotion, _compact, profile) {
+      assert.equal(profile, hintSampleProfile);
+      samples++;
+      return "<div>personagem de amostra</div>";
+    },
+    escapeHtml:value => value,
+    updateQuestionExpression() {}
+  });
+  vm.runInContext(section("function closeHint()", "function useSkip("), context);
+  context.useHint();
+  assert.equal(state.hintOpen, true);
+  assert.equal(state.helpExpressionActive, true);
+  assert.equal(state.lifelines.hint, false);
+  assert.equal(hintButton.disabled, true);
+  assert.equal(classes.has("hint-open"), true);
+  assert.equal(samples, 2);
+  assert.match(feedback.innerHTML, /hint-character-answer[\s\S]*hint-character-avatar[\s\S]*<strong>/);
+  assert.doesNotMatch(feedback.innerHTML, /Dica: quem está certo|O personagem da seção/);
+  const replies = [...feedback.innerHTML.matchAll(/Opção: <b>([ABCD])<\/b>/g)].map(match => match[1]);
+  assert.equal(replies.length, 2);
+  assert.equal(new Set(replies).size, 2);
+  assert(replies.includes("A"));
+  assert.doesNotMatch(feedback.innerHTML, /&quot;/);
+  assert.doesNotMatch(feedback.innerHTML, /Um|Dois|Três|Quatro/);
+  assert.match(feedback.innerHTML, />Conclui<\/button>/);
+  closeButton.click();
+  assert.equal(state.hintOpen, false);
+  assert.equal(state.helpExpressionActive, false);
+  assert.equal(state.secondsLeft, 20);
+  assert.equal(classes.has("hint-open"), false);
+});
+
+for (const seconds of [20, 9]) {
+  test(`confirmação usa medo e respeita o tempo restante (${seconds}s)`, () => {
+    const state = { selected:"A", confirmed:false, secondsLeft:seconds, helpExpressionActive:false };
+    const confirmation = { setAttribute() {}, remove() { this.removed = true; } };
+    const avatar = {
+      dataset:{ emotion:"neutral" },
+      set outerHTML(value) { this.dataset.emotion = value; }
+    };
+    const handlers = {};
+    let answers = 0;
+    const context = vm.createContext({
+      state, avatarMarkup:emotion => emotion, answerQuestion() { answers++; },
+      document:{
+        createElement:() => confirmation,
+        querySelector(selector) {
+          if (selector === ".quiz-side-character .svg-avatar") return avatar;
+          if (selector === ".quiz-side-panel .lifelines") return { appendChild(element) { assert.equal(element, confirmation); } };
+          if (selector === ".answer-confirmation") return confirmation;
+          if (selector === ".modal-backdrop") return null;
+          return { addEventListener(_event, fn) { handlers[selector] = fn; } };
+        }
+      }
+    });
+    vm.runInContext(
+      section("function updateQuestionExpression()", "function updateQuestionTimer(") +
+      section("function openConfirmation()", "function answerQuestion()") +
+      section("function closeModal()", "function openShop("),
+      context
+    );
+    context.openConfirmation();
+    assert.match(confirmation.innerHTML, /id="cancelConfirm">Não<\/button>/);
+    assert.match(confirmation.innerHTML, /id="answerNow">Sim<\/button>/);
+    assert.equal(avatar.dataset.emotion, "worried");
+    handlers["#cancelConfirm"]();
+    assert.equal(state.confirmationExpressionActive, false);
+    assert.equal(confirmation.removed, true);
+    assert.equal(avatar.dataset.emotion, seconds < 10 ? "worried" : "neutral");
+    assert.equal(answers, 0);
+    context.openConfirmation();
+    handlers["#answerNow"]();
+    assert.equal(answers, 1);
+    assert.equal(state.confirmationExpressionActive, false);
+  });
+}
+
+test("cliques nos botões da confirmação não fecham o painel antes de suas ações", () => {
+  let capture;
+  let closed = 0;
+  const context = vm.createContext({
+    state:{ confirmationExpressionActive:true, hintOpen:false },
+    document:{
+      querySelector:selector => selector === ".quiz-app"
+        ? { addEventListener(type, handler) { capture = handler; } }
+        : { addEventListener() {} },
+      querySelectorAll:() => []
+    },
+    closeModal() { closed++; }, closeHint() {},
+    openConfirmation() {}, openStopConfirmation() {}, openQuitConfirmation() {},
+    useEliminate() {}, useHint() {}, toggleSound() {}
+  });
+  vm.runInContext(section("function bindGameEvents()", "function openConfirmation()"), context);
+  context.bindGameEvents();
+  capture({ target:{ closest:() => ({ closest:() => ({}) }) } });
+  assert.equal(closed, 0);
+  capture({ target:{ closest:() => ({ closest:() => null }) } });
+  assert.equal(closed, 1);
+});
+
+test("resposta errada usa rosto e boca tristes do sexo escolhido", () => {
+  const slots = [{ id:"face", order:40 }, { id:"mouth", order:47 }];
+  const files = sex => [
+    { slot:"face", name:`Expressão-${sex}-Tristeza.svg`, url:`/${sex}/tristeza.svg` },
+    { slot:"face", name:`Expressão-${sex}-Feliz.svg`, url:`/${sex}/feliz.svg` },
+    { slot:"mouth", name:"Boca-feliz.svg", url:`/${sex}/boca-feliz.svg` },
+    { slot:"mouth", name:"Boca-triste.svg", url:`/${sex}/boca-triste.svg` }
+  ];
+  const context = vm.createContext({
+    state:{ profile:{} }, svgCharacterSlots:slots,
+    svgCatalogs:{ male:{ files:files("Homem") }, female:{ files:files("Mulher") } },
+    svgBases:{ male:"/base-masculina.svg", female:"/base-feminina.svg" },
+    defaultCharacter:{ selections:null, error:"" }, hintSampleProfile:{},
+    svgSelections:profile => profile.parts,
+    needsDefaultCharacter:() => false, svgDefaultFace:() => "",
+    escapeHtml:value => value
+  });
+  vm.runInContext(section("function avatarMarkup(", "async function loadSvgCatalog("), context);
+  for (const [sex, name] of [["male","Homem"], ["female","Mulher"]]) {
+    const profile = { sex, parts:{ face:`Expressão-${name}-Feliz.svg`, mouth:"Boca-feliz.svg" } };
+    const sad = context.avatarMarkup("sad", true, profile);
+    assert.match(sad, new RegExp(`/${name}/tristeza\\.svg`));
+    assert.match(sad, new RegExp(`/${name}/boca-triste\\.svg`));
+    assert.doesNotMatch(sad, /boca-feliz/);
+    assert.match(context.avatarMarkup("neutral", true, profile), /boca-feliz/);
+    profile.parts.mouth = "";
+    assert.doesNotMatch(context.avatarMarkup("sad", true, profile), /boca-triste/);
+  }
+});
+
+for (const resumed of [false, true]) {
+  test(`tempo esgotado segue o valor de erro${resumed ? " após retomada" : ""}`, () => {
+    let tick;
+    let finished;
+    const timer = { setAttribute() {}, removeAttribute() {} };
+    const state = { level:8, score:11, confirmed:false, profile:{} };
+    const context = vm.createContext({
+      state, prizes,
+      document:{
+        querySelector(selector) {
+          if (selector === "#questionTimer") return timer;
+          if (selector === ".quiz-side-character") return {};
+          if (selector === ".reference") return {};
+          return null;
+        },
+        querySelectorAll:() => []
+      },
+      clearQuestionTimer() {},
+      scheduleQuestionTick(callback) { tick = callback; },
+      updateQuestionExpression() {},
+      closeHint() {},
+      closeModal() {},
+      avatarMarkup:() => "",
+      playTick() {},
+      playWrong() {},
+      setTimeout(callback) { finished = callback; },
+      endGame(reason) { assert.equal(reason, "WRONG"); }
+    });
+    vm.runInContext(valuesCode + section("function updateQuestionTimer(timer)", "function bindGameEvents()"), context);
+    if (resumed) {
+      state.secondsLeft = 1;
+      context.resumeQuestionTimer();
+    } else {
+      context.startQuestionTimer();
+      for (let i = 0; i < 5; i++) tick();
+      state.secondsLeft = 1;
+    }
+    tick();
+    assert.equal(state.score, 5);
+    assert.equal(state.confirmed, true);
+    assert.equal(typeof finished, "function");
+    finished();
+  });
+}
+
+for (const eliminations of [0, 1, 2, 3]) {
+  test(`roleta mostra o resultado e anima ${eliminations} eliminações`, () => {
+    const callbacks = [];
+    let closed = false;
+    let resumed = false;
+    const question = { difficulty:1, correct:"A" };
+    const state = { confirmed:false, level:0, selected:"B", lifelines:{ eliminate:true }, questions:[question] };
+    const options = Object.fromEntries(["A", "B", "C", "D"].map(letter => [
+      letter, { disabled:false, classes:new Set(), classList:null }
+    ]));
+    for (const option of Object.values(options)) {
+      option.classList = { add:name => option.classes.add(name), remove:name => option.classes.delete(name) };
+    }
+    const timer = {};
+    const result = { isConnected:true };
+    const quiz = { inert:false };
+    let chosen = false;
+    const confirmButton = { disabled:false };
+    const paused = { callback() {}, remaining:450 };
+    const context = vm.createContext({
+      state,
+      eliminationWeights:[Array.from({ length:4 }, (_, i) => Number(i === eliminations))],
+      document:{
+        querySelector(selector) {
+          if (selector === "#questionTimer") return timer;
+          if (selector === "#eliminateLifeline") return {};
+          if (selector === "#rouletteResult") return result;
+          if (selector === "#confirmAnswer") return confirmButton;
+          if (selector === ".quiz-app") return quiz;
+          if (selector === `[data-roulette-number="${eliminations}"]`) return { classList:{ add() { chosen = true; } } };
+          const match = selector.match(/data-letter="([ABCD])"/);
+          return match ? options[match[1]] : null;
+        }
+      },
+      pauseQuestionTimer:() => paused,
+      scheduleQuestionTick(callback, delay) {
+        assert.equal(callback, paused.callback);
+        assert.equal(delay, paused.remaining);
+        resumed = true;
+      },
+      updateQuestionExpression() {},
+      showModal() {},
+      closeModal() { closed = true; },
+      setTimeout(callback, delay) { callbacks.push({ callback, delay }); }
+    });
+    vm.runInContext(section("function useEliminate()", "function useHint()"), context);
+    context.useEliminate();
+    assert.equal(state.helpExpressionActive, true);
+    assert.equal(closed, false);
+    assert.equal(callbacks[0].delay, 1800);
+    callbacks.shift().callback();
+    assert.equal(chosen, true);
+    assert.match(result.textContent, eliminations === 0 ? /Nenhuma/ : new RegExp(`^${eliminations} alternativa`));
+    assert.equal(closed, false);
+    assert.equal(resumed, false);
+    assert.equal(callbacks[0].delay, 1200);
+    callbacks.shift().callback();
+    assert.equal(closed, true);
+    if (eliminations) {
+      assert.equal(quiz.inert, true);
+      assert.equal(resumed, false);
+      assert.equal(Object.values(options).filter(option => option.classes.has("eliminating")).length, eliminations);
+      assert.equal(callbacks[0].delay, 650);
+      callbacks.shift().callback();
+      assert.equal(quiz.inert, false);
+      assert.equal(Object.values(options).filter(option => option.classes.has("eliminated")).length, eliminations);
+    }
+    assert.equal(resumed, true);
+    assert.equal(state.helpExpressionActive, false);
+    assert.equal(options.A.disabled, false);
+    assert.equal(Object.values(options).filter(option => option.disabled).length, eliminations);
+    assert.equal(state.selected, options.B.disabled ? null : "B");
+    assert.equal(confirmButton.disabled, options.B.disabled);
+  });
+}
+
+test("resposta e parada usam os valores anunciados", () => {
+  for (const correct of [false, true]) {
+    let finish;
+    let ended;
+    const state = {
+      level:1, score:1, wallet:0, profile:{},
+      selected:correct ? "A" : "B",
+      questions:[null, { correct:"A", difficulty:1, reference:"", explanation:"" }]
+    };
+    const context = vm.createContext({
+      state, prizes, localStorage:{ setItem() {} },
+      document:{ querySelector:() => null, querySelectorAll:() => [] },
+      clearQuestionTimer() {}, closeHint() {}, playCorrect() {}, playWrong() {},
+      setTimeout(callback) { finish = callback; },
+      endGame(reason) { ended = reason; }, renderGame() {},
+      escapeHtml:value => value
+    });
+    vm.runInContext(valuesCode + section("function answerQuestion()", "function openQuitConfirmation()"), context);
+    context.answerQuestion();
+    finish();
+    assert.equal(state.score, correct ? 2 : 0);
+    assert.equal(state.wallet, correct ? 1 : 0);
+    if (!correct) assert.equal(ended, "WRONG");
+  }
+
+  const handlers = {};
+  const state = { level:1, score:1 };
+  let ended;
+  const context = vm.createContext({
+    state, prizes,
+    document:{ querySelector:selector => ({ addEventListener(_event, fn) { handlers[selector] = fn; } }) },
+    clearQuestionTimer() {}, showModal() {}, closeModal() {},
+    endGame(reason) { ended = reason; }
+  });
+  vm.runInContext(valuesCode + section("function openStopConfirmation()", "function openQuitConfirmation()"), context);
+  context.openStopConfirmation();
+  handlers["#stopNow"]();
+  assert.equal(state.score, 1);
+  assert.equal(ended, "STOP");
+});
+
+test("dezesseis acertos creditam 43 talentos e registram a vitória", () => {
+  const earned = [1,1,1,1,1,2,2,2,2,2,4,4,4,4,4,8];
+  const state = {
+    level:0, score:0, wallet:0.1, profile:{}, selected:"A",
+    questions:earned.map(() => ({ correct:"A", difficulty:1, reference:"", explanation:"" }))
+  };
+  let finish;
+  let ended;
+  let stored;
+  const context = vm.createContext({
+    state, prizes, localStorage:{ setItem(_key, value) { stored = value; } },
+    document:{ querySelector:() => null, querySelectorAll:() => [] },
+    clearQuestionTimer() {}, closeHint() {}, playCorrect() {}, playWrong() {},
+    setTimeout(callback) { finish = callback; },
+    endGame(reason) { ended = reason; }, renderGame() {},
+    escapeHtml:value => value
+  });
+  vm.runInContext(valuesCode + section("function answerQuestion()", "function openQuitConfirmation()"), context);
+  let total = 0;
+  earned.forEach(reward => {
+    state.selected = "A";
+    context.answerQuestion();
+    finish();
+    total += reward;
+    assert.equal(state.score, total);
+    assert.equal(state.wallet, Math.round((total + 0.1) * 100) / 100);
+    assert.equal(stored, state.wallet);
+  });
+  assert.equal(total, 43);
+  assert.equal(ended, "WIN");
+});
+
+test("reinício da economia apaga valores antigos uma vez sem apagar conta ou personagem", () => {
+  const entries = new Map([
+    ["biblia_account","conta"], ["biblia_player","jogador"], ["biblia_profile","personagem"],
+    ["biblia_wallet","43000"], ["biblia_inventory","inventário"],
+    ["biblia_unlocked_modes","seções"], ["biblia_sections_initialized","true"],
+    ["biblia_attempts_jogador","histórico"], ["biblia_attempts_jogador_library","biblioteca"],
+    ["biblia_attempts_outro","histórico outro jogador"]
+  ]);
+  const localStorage = {
+    get length() { return entries.size; },
+    key(index) { return [...entries.keys()][index] ?? null; },
+    getItem(key) { return entries.get(key) ?? null; },
+    setItem(key, value) { entries.set(key, value); },
+    removeItem(key) { entries.delete(key); }
+  };
+  const context = vm.createContext({ localStorage });
+  vm.runInContext(section("function resetPreviousEconomy()", "let state ="), context);
+  assert.deepEqual([...entries.keys()].sort(), ["biblia_account","biblia_economy_reset_v2","biblia_player","biblia_profile"]);
+  entries.set("biblia_wallet", "12");
+  context.resetPreviousEconomy();
+  assert.equal(entries.get("biblia_wallet"), "12");
+});
+
+test("resultado oferece início e nova partida sem pedir novo cadastro", () => {
+  const handlers = {};
+  const state = { level:1, score:1, playerName:"Teste", wallet:0, questions:[], trophyEligible:false };
+  const app = { innerHTML:"" };
+  let destination = "";
+  const context = vm.createContext({
+    state, app, modes:[], questionLevelCounts:[], localStorage:{ setItem() {} },
+    document:{ querySelector:selector => ({ addEventListener(_event, fn) { handlers[selector] = fn; } }) },
+    clearQuestionTimer() {},
+    getPlayerAttempts:() => [],
+    getPlayerAttemptKey:() => "teste",
+    avatarMarkup:() => "",
+    escapeHtml:value => value,
+    formatAttemptDate:() => "",
+    renderLobby() { destination = "inicio"; },
+    renderModeSelection() { destination = "modo"; }
+  });
+  vm.runInContext(section("function endGame(reason)", "function showModal("), context);
+  context.endGame("STOP");
+  assert.match(app.innerHTML, /id="playAgain">Jogar novamente/);
+  assert.match(app.innerHTML, /id="resultHome">Voltar ao início/);
+  assert.doesNotMatch(app.innerHTML, /lobby/i);
+  handlers["#resultHome"]();
+  assert.equal(destination, "inicio");
+  handlers["#playAgain"]();
+  assert.equal(destination, "modo");
+  assert.equal(state.score, 0);
+});

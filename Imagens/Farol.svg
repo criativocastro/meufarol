@@ -1,0 +1,227 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 420" width="100%" height="100%">
+  <defs>
+    
+    <linearGradient id="beamGradRight" x1="0%" y1="50%" x2="100%" y2="50%">
+      <stop offset="0%" stop-color="#FFE066" stop-opacity="0.9" />
+      <stop offset="55%" stop-color="#FFF099" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#FFF5B8" stop-opacity="0" />
+    </linearGradient>
+
+    <linearGradient id="beamGradLeft" x1="100%" y1="50%" x2="0%" y2="50%">
+      <stop offset="0%" stop-color="#FFE066" stop-opacity="0.9" />
+      <stop offset="55%" stop-color="#FFF099" stop-opacity="0.45" />
+      <stop offset="100%" stop-color="#FFF5B8" stop-opacity="0" />
+    </linearGradient>
+
+    
+    <radialGradient id="haloGrad" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFE066" stop-opacity="0.7" />
+      <stop offset="55%" stop-color="#FFF3B0" stop-opacity="0.28" />
+      <stop offset="100%" stop-color="#FFF8D6" stop-opacity="0" />
+    </radialGradient>
+
+    
+    <radialGradient id="lampCore" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="60%" stop-color="#FFF3A1" />
+      <stop offset="100%" stop-color="#FFD43B" />
+    </radialGradient>
+
+    <style>
+      /* Rotação/varredura contínua dos feixes */
+      .beam-right {
+        transform-origin: 250px 128px;
+        animation: sweepRight 4.5s ease-in-out infinite;
+      }
+      .beam-left {
+        transform-origin: 250px 128px;
+        animation: sweepLeft 4.5s ease-in-out infinite;
+      }
+
+      /* Brilho pulsante do halo e da lâmpada */
+      .halo {
+        transform-origin: 250px 128px;
+        animation: haloPulse 3s ease-in-out infinite;
+      }
+      .lamp-core {
+        transform-origin: 250px 128px;
+        animation: corePulse 2.25s ease-in-out infinite;
+      }
+
+      /* Raios diagonais */
+      .ray {
+        animation: rayTwinkle 2.5s ease-in-out infinite;
+      }
+
+      /* Estrelinhas piscando em tempos diferentes */
+      .star-1 { transform-origin: 185px 128px; animation: starBlink 2.2s ease-in-out infinite; }
+      .star-2 { transform-origin: 312px 92px;  animation: starBlink 2.8s ease-in-out infinite 0.5s; }
+      .star-3 { transform-origin: 188px 180px; animation: starBlink 2.5s ease-in-out infinite 1s; }
+      .star-4 { transform-origin: 315px 182px; animation: starBlink 3s ease-in-out infinite 0.3s; }
+      .star-5 { transform-origin: 210px 80px;  animation: starBlink 2.1s ease-in-out infinite 0.8s; }
+
+      /* Movimento sutil do catavento */
+      .vane {
+        transform-origin: 250px 66px;
+        animation: vaneSway 4s ease-in-out infinite;
+      }
+
+      @keyframes sweepRight {
+        0%, 100% { transform: scaleX(1) scaleY(1); opacity: 0.95; }
+        25%      { transform: scaleX(0.15) scaleY(0.8); opacity: 0.2; }
+        50%      { transform: scaleX(0.05) scaleY(0.7); opacity: 0.08; }
+        75%      { transform: scaleX(0.4) scaleY(0.9); opacity: 0.45; }
+      }
+
+      @keyframes sweepLeft {
+        0%, 100% { transform: scaleX(0.05) scaleY(0.7); opacity: 0.08; }
+        25%      { transform: scaleX(0.4) scaleY(0.9); opacity: 0.45; }
+        50%      { transform: scaleX(1) scaleY(1); opacity: 0.95; }
+        75%      { transform: scaleX(0.15) scaleY(0.8); opacity: 0.2; }
+      }
+
+      @keyframes haloPulse {
+        0%, 100% { transform: scale(1); opacity: 0.9; }
+        50%      { transform: scale(1.07); opacity: 0.65; }
+      }
+
+      @keyframes corePulse {
+        0%, 100% { transform: scale(1); opacity: 1; }
+        50%      { transform: scale(1.12); opacity: 0.9; }
+      }
+
+      @keyframes rayTwinkle {
+        0%, 100% { opacity: 0.8; }
+        50%      { opacity: 0.25; }
+      }
+
+      @keyframes starBlink {
+        0%, 100% { transform: scale(1); opacity: 0.95; }
+        50%      { transform: scale(0.45); opacity: 0.35; }
+      }
+
+      @keyframes vaneSway {
+        0%, 100% { transform: scaleX(1); }
+        50%      { transform: scaleX(0.82); }
+      }
+    </style>
+  </defs>
+
+  
+  <circle class="halo" cx="250" cy="128" r="98" fill="url(#haloGrad)" />
+
+  
+  <polygon class="beam-right" points="250,114 480,68 480,188 250,142" fill="url(#beamGradRight)" />
+  
+  <polygon class="beam-left" points="250,114 20,68 20,188 250,142" fill="url(#beamGradLeft)" />
+
+  
+  <g class="ray" fill="#FFE066">
+    <polygon points="210,102 162,68 168,62" />
+    <polygon points="290,102 338,68 332,62" />
+    <polygon points="196,162 142,196 146,202" />
+    <polygon points="304,162 358,196 354,202" />
+  </g>
+
+  
+  <path class="star-1" d="M185,119 Q185,128 176,128 Q185,128 185,137 Q185,128 194,128 Q185,128 185,119 Z" fill="#FFE066" />
+  <path class="star-2" d="M312,84 Q312,92 304,92 Q312,92 312,100 Q312,92 320,92 Q312,92 312,84 Z" fill="#FFD43B" />
+  <path class="star-3" d="M188,173 Q188,180 181,180 Q188,180 188,187 Q188,180 195,180 Q188,180 188,173 Z" fill="#FFD43B" />
+  <path class="star-4" d="M315,174 Q315,182 307,182 Q315,182 315,190 Q315,182 323,182 Q315,182 315,174 Z" fill="#FFD43B" />
+  <path class="star-5" d="M210,75 Q210,80 205,80 Q210,80 210,85 Q210,80 215,80 Q210,80 210,75 Z" fill="#FFE066" />
+
+  
+  <line x1="120" y1="366" x2="380" y2="366" stroke="#2D3154" stroke-width="3" stroke-linecap="round" />
+  <polygon points="140,366 168,342 200,338 225,346 290,340 328,346 355,366" fill="#64748B" />
+  <polygon points="140,366 168,342 205,344 218,366" fill="#8B9896" />
+  <polygon points="285,340 328,346 355,366 295,366" fill="#475569" />
+  <polygon points="190,368 205,352 225,355 232,368" fill="#7D8597" />
+  <polygon points="265,370 282,354 306,357 312,370" fill="#7D8597" />
+
+  
+  
+  <rect x="200" y="340" width="100" height="12" fill="#E05252" />
+  <rect x="200" y="346" width="100" height="6" fill="#2D3154" />
+
+  
+  <polygon points="204,340 296,340 280,192 220,192" fill="#F2EDE1" />
+  
+  <polygon points="258,340 296,340 280,192 254,192" fill="#E3DAC6" />
+
+  
+  <polygon points="211,284 289,284 284,234 216,234" fill="#E05252" />
+  <polygon points="256,284 289,284 284,234 254,234" fill="#C93F43" />
+
+  
+  <path d="M236,340 L236,316 A14,14 0 0,1 264,316 L264,340 Z" fill="#E05252" />
+  <path d="M240,340 L240,317 A10,10 0 0,1 260,317 L260,340 Z" fill="#2D3154" />
+  <circle cx="255" cy="326" r="2" fill="#FFE066" />
+
+  
+  <rect x="234" y="340" width="32" height="4" fill="#F2EDE1" />
+  <rect x="230" y="344" width="40" height="4" fill="#E3DAC6" />
+  <rect x="226" y="348" width="48" height="4" fill="#D4C9B0" />
+
+  
+  <path d="M243,268 L243,254 A7,7 0 0,1 257,254 L257,268 Z" fill="#2D3154" />
+  <path d="M246,266 L246,255 A4,4 0 0,1 254,255 L254,266 Z" fill="#FFD43B" />
+  <rect x="241" y="268" width="18" height="3" rx="1" fill="#2D3154" />
+
+  
+  <path d="M243,222 L243,208 A7,7 0 0,1 257,208 L257,222 Z" fill="#2D3154" />
+  <path d="M246,220 L246,209 A4,4 0 0,1 254,209 L254,220 Z" fill="#FFD43B" />
+  <rect x="241" y="222" width="18" height="3" rx="1" fill="#2D3154" />
+
+  
+  
+  <rect x="215" y="185" width="70" height="7" rx="3" fill="#2D3154" />
+  <rect x="211" y="175" width="78" height="10" fill="#E3DAC6" />
+  <rect x="218" y="175" width="6" height="10" fill="#2D3154" />
+  <rect x="234" y="175" width="6" height="10" fill="#2D3154" />
+  <rect x="252" y="175" width="6" height="10" fill="#2D3154" />
+  <rect x="270" y="175" width="6" height="10" fill="#2D3154" />
+  <rect x="205" y="168" width="90" height="7" rx="3" fill="#2D3154" />
+
+  
+  <rect x="223" y="145" width="54" height="23" fill="#E05252" />
+  <rect x="252" y="145" width="25" height="23" fill="#C93F43" />
+
+  
+  <g stroke="#2D3154" stroke-width="2.5" stroke-linecap="round">
+    <line x1="208" y1="152" x2="292" y2="152" />
+    <line x1="208" y1="152" x2="208" y2="168" />
+    <line x1="218" y1="152" x2="218" y2="168" />
+    <line x1="229" y1="152" x2="229" y2="168" />
+    <line x1="240" y1="152" x2="240" y2="168" />
+    <line x1="250" y1="152" x2="250" y2="168" />
+    <line x1="260" y1="152" x2="260" y2="168" />
+    <line x1="271" y1="152" x2="271" y2="168" />
+    <line x1="282" y1="152" x2="282" y2="168" />
+    <line x1="292" y1="152" x2="292" y2="168" />
+  </g>
+
+  
+  <rect x="219" y="141" width="62" height="5" rx="2" fill="#2D3154" />
+  <rect x="224" y="112" width="52" height="29" fill="#FFD43B" />
+  
+  <circle class="lamp-core" cx="250" cy="127" r="9" fill="url(#lampCore)" />
+  
+  <rect x="224" y="112" width="3" height="29" fill="#2D3154" />
+  <rect x="236" y="112" width="3" height="29" fill="#2D3154" />
+  <rect x="261" y="112" width="3" height="29" fill="#2D3154" />
+  <rect x="273" y="112" width="3" height="29" fill="#2D3154" />
+  <rect x="218" y="106" width="64" height="6" rx="2" fill="#2D3154" />
+
+  
+  <path d="M222,106 Q224,82 250,82 Q276,82 278,106 Z" fill="#E05252" />
+  <path d="M250,82 Q276,82 278,106 L250,106 Z" fill="#C93F43" />
+  <circle cx="250" cy="79" r="5" fill="#E05252" />
+
+  
+  <g class="vane">
+    <line x1="250" y1="54" x2="250" y2="75" stroke="#2D3154" stroke-width="2.5" stroke-linecap="round" />
+    <line x1="236" y1="63" x2="264" y2="63" stroke="#2D3154" stroke-width="2.2" stroke-linecap="round" />
+    <polygon points="264,63 257,59 257,67" fill="#2D3154" />
+    <polygon points="236,63 242,59 240,63 242,67" fill="#2D3154" />
+  </g>
+</svg>

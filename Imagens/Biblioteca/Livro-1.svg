@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg id="Camada_7" data-name="Camada 7" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 298.39 526.89">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: #ed7627;
+      }
+
+      .cls-2 {
+        fill: #f6a75e;
+      }
+
+      .cls-3 {
+        fill: #f08134;
+      }
+
+      .cls-4 {
+        fill: #f38f2f;
+      }
+
+      .cls-5 {
+        fill: #d85e27;
+      }
+    </style>
+  </defs>
+  <rect class="cls-4" x="270.16" y="8.02" width="12.64" height="72.68"/>
+  <rect class="cls-5" x="282.81" y="8.02" width="15.47" height="72.68" transform="translate(581.08 88.72) rotate(-180)"/>
+  <rect class="cls-2" x="281.17" y="8.02" width="1.64" height="72.68"/>
+  <g>
+    <rect class="cls-1" x="270.16" y="20.1" width="12.64" height="8.21"/>
+    <rect class="cls-3" x="281.17" y="20.1" width="1.64" height="8.21"/>
+  </g>
+  <g>
+    <rect class="cls-1" x="270.16" y="60.55" width="12.64" height="8.21"/>
+    <rect class="cls-3" x="281.17" y="60.55" width="1.64" height="8.21"/>
+  </g>
+</svg>

@@ -1,0 +1,2130 @@
+const app = document.querySelector("#app");
+
+const modes = [
+  { name: "Bíblia Toda", value: "ALL", testament: "AMBOS" },
+  { name: "Antigo Testamento", value: "AT", testament: "AT" },
+  { name: "Novo Testamento", value: "NT", testament: "NT" },
+  { name: "Pentateuco", value: "PENTATEUCH", testament: "AT", books: ["Gênesis","Êxodo","Levítico","Números","Deuteronômio"], hintCharacter: { name:"Asenate", icon:"👩" } },
+  { name: "Livros Históricos", value: "HISTORY", testament: "AT", books: ["Josué","Juízes","Rute","1 Samuel","2 Samuel","1 Reis","2 Reis","1 Crônicas","2 Crônicas","Esdras","Neemias","Ester"], hintCharacter: { name:"Golias", icon:"🧔" } },
+  { name: "Livros Poéticos", value: "POETRY", testament: "AT", books: ["Jó","Salmos","Provérbios","Eclesiastes","Cantares"], hintCharacter: { name:"Bildade", icon:"👴" } },
+  { name: "Profetas Maiores", value: "MAJOR", testament: "AT", books: ["Isaías","Jeremias","Lamentações","Ezequiel","Daniel"], hintCharacter: { name:"Belsazar", icon:"👨" } },
+  { name: "Profetas Menores", value: "MINOR", testament: "AT", books: ["Oseias","Joel","Amós","Obadias","Jonas","Miqueias","Naum","Habacuque","Sofonias","Ageu","Zacarias","Malaquias"], hintCharacter: { name:"Habacuque", icon:"👳" } },
+  { name: "Evangelhos e Atos", value: "GOSPEL_ACTS", testament: "NT", books: ["Mateus","Marcos","Lucas","João","Atos"], hintCharacter: { name:"Zaqueu", icon:"👨‍🦱" } },
+  { name: "Cartas Paulinas", value: "PAULINE", testament: "NT", books: ["Romanos","1 Coríntios","2 Coríntios","Gálatas","Efésios","Filipenses","Colossenses","1 Tessalonicenses","2 Tessalonicenses","1 Timóteo","2 Timóteo","Tito","Filemom"], hintCharacter: { name:"Filemom", icon:"👨‍🦳" } },
+  { name: "Cartas Gerais", value: "GENERAL", testament: "NT", books: ["Hebreus","Tiago","1 Pedro","2 Pedro","1 João","2 João","3 João","Judas"], hintCharacter: { name:"Diótrefes", icon:"👨‍🦲" } },
+  { name: "Apocalipse", value: "REVELATION", testament: "NT", books: ["Apocalipse"], hintCharacter: { name:"Antipas", icon:"🧑" } }
+];
+
+const defaultDistrictUnits = {
+  church: "Uniaene",
+  district: "Capoeiruçu",
+  field: "Associação Bahia Sul",
+  union: "União Leste Brasileira"
+};
+const defaultAccount = {
+  name:"Jogador Padrão",
+  username:"jogador",
+  birth:"2000-01-01",
+  sex:"male",
+  email:"jogador@meufarol.local",
+  password:"1234",
+  organizations:null
+};
+
+const usernameRegistryKey = "biblia_registered_usernames";
+const demoRankingUsers = [
+  { username:"daniel_r", avatar:"D", score:98, church:"Uniaene", district:"Capoeiruçu", field:"Associação Bahia Sul", union:"União Leste Brasileira" },
+  { username:"ester.m", avatar:"E", score:95, church:"Uniaene", district:"Capoeiruçu", field:"Associação Bahia Sul", union:"União Leste Brasileira" },
+  { username:"samuel_7", avatar:"S", score:89, church:"Igreja Esperança", district:"Capoeiruçu", field:"Associação Bahia Sul", union:"União Leste Brasileira" },
+  { username:"raquel_s", avatar:"R", score:87, church:"Uniaene", district:"Capoeiruçu", field:"Associação Bahia Sul", union:"União Leste Brasileira" },
+  { username:"lia_oliveira", avatar:"L", score:84, church:"Igreja Betel", district:"Capoeiruçu", field:"Associação Bahia Sul", union:"União Leste Brasileira" },
+  { username:"paulo.n", avatar:"P", score:79, church:"Igreja Esperança", district:"Capoeiruçu", field:"Associação Bahia Sul", union:"União Leste Brasileira" },
+  { username:"ana_clara", avatar:"A", score:76, church:"Uniaene", district:"Capoeiruçu", field:"Associação Bahia Sul", union:"União Leste Brasileira" },
+  { username:"marcos_v", avatar:"M", score:74, church:"Igreja Vida", district:"Vitória", field:"Associação Bahia Sul", union:"União Leste Brasileira" },
+  { username:"joana_l", avatar:"J", score:71, church:"Igreja Central", district:"Salvador", field:"Associação Bahia Sul", union:"União Leste Brasileira" },
+  { username:"lucas_p", avatar:"L", score:68, church:"Igreja Betel", district:"Capoeiruçu", field:"Associação Bahia Sul", union:"União Leste Brasileira" }
+];
+
+const prizes = [1,2,3,4,5,7,9,11,13,15,19,23,27,31,35,43];
+const characterCustomizationCost = 20;
+const questionLevelCounts = [5, 5, 5, 1];
+const questionLevelNames = ["FÁCIL", "MODERADO", "DIFÍCIL", "SALOMÃO"];
+
+// Pesos para eliminar 0, 1, 2 ou 3 alternativas, por nível da pergunta.
+const eliminationWeights = [
+  [25, 50, 20, 5],
+  [30, 50, 17, 3],
+  [36, 50, 12, 2],
+  [40, 50, 9, 1]
+];
+
+const questions = [
+  q("Quem construiu uma arca por ordem de Deus?", ["Moisés","Abraão","Noé","Josué"], "C", 1, "AT", "Gênesis", "Gênesis 6:13-22", "Deus chamou Noé para construir a arca antes do dilúvio."),
+  q("Quem liderou o povo de Israel na travessia do Mar Vermelho?", ["Josué","Moisés","Elias","Davi"], "B", 1, "AT", "Êxodo", "Êxodo 14:21", "Moisés levantou o seu cajado e o mar se abriu."),
+  q("Quem nasceu em Belém e se tornou rei de Israel?", ["Salomão","Sansão","Davi","Saul"], "C", 1, "AT", "1 Samuel", "1 Samuel 16:1-13", "Davi foi ungido por Samuel e depois tornou-se rei."),
+  q("Qual discípulo negou Jesus três vezes?", ["Tomé","Pedro","João","Mateus"], "B", 1, "NT", "Mateus", "Mateus 26:69-75", "Antes do galo cantar, Pedro negou Jesus três vezes."),
+  q("Quem batizou Jesus?", ["Pedro","Paulo","João Batista","João Evangelista"], "C", 1, "NT", "Mateus", "Mateus 3:13-17", "João Batista batizou Jesus no rio Jordão."),
+  q("Em qual cidade nasceu Jesus?", ["Nazaré","Jerusalém","Belém","Jericó"], "C", 1, "AMBOS", "Mateus", "Mateus 2:1", "Jesus nasceu em Belém da Judeia."),
+  q("Quantos dias Jesus jejuou no deserto?", ["12","30","40","7"], "C", 1, "NT", "Mateus", "Mateus 4:2", "Jesus jejuou quarenta dias e quarenta noites."),
+  q("Quem interpretou os sonhos do faraó?", ["Daniel","José","Moisés","Samuel"], "B", 1, "AT", "Gênesis", "Gênesis 41:25-32", "José explicou os sonhos como anúncio de sete anos de fartura e sete de fome."),
+  q("Qual profeta foi levado ao céu em uma carruagem de fogo?", ["Eliseu","Isaías","Elias","Jeremias"], "C", 1, "AT", "2 Reis", "2 Reis 2:11", "Elias subiu ao céu em uma carruagem de fogo."),
+  q("Quem escreveu a maior parte das cartas aos primeiros cristãos?", ["Paulo","Pedro","Lucas","Tiago"], "A", 1, "NT", "Romanos", "Romanos 1:1", "Paulo escreveu cartas a muitas igrejas e líderes cristãos."),
+  q("Qual discípulo ficou conhecido como o 'dúbio'?", ["Bartolomeu","Tomé","Tiago","Pedro"], "B", 1, "NT", "João", "João 20:24-29", "Tomé não acreditou inicialmente na ressurreição até ver Jesus."),
+  q("Quem foi lançado na cova dos leões?", ["Daniel","José","Jeremias","Jonas"], "A", 1, "AT", "Daniel", "Daniel 6:16-22", "Daniel foi protegido por Deus na cova dos leões."),
+  q("Quem venceu Golias?", ["Samuel","Davi","Saul","Jônatas"], "B", 1, "AT", "1 Samuel", "1 Samuel 17:50", "Davi venceu Golias com uma funda e uma pedra."),
+  q("Qual evangelho começa com a genealogia de Jesus?", ["Marcos","Lucas","Mateus","João"], "C", 2, "NT", "Mateus", "Mateus 1:1", "Mateus apresenta a genealogia de Jesus desde Abraão."),
+  q("Quem teve seu nome mudado para Israel?", ["Esaú","Jacó","José","Isaac"], "B", 2, "AT", "Gênesis", "Gênesis 32:28", "Jacó recebeu o nome Israel depois de lutar com o anjo."),
+  q("Qual líder hebreu ficou preso por sua interpretação de sonhos no Egito?", ["Moisés","Josué","José","Daniel"], "C", 2, "AT", "Gênesis", "Gênesis 39:20", "José foi preso no Egito após ser acusado falsamente."),
+  q("Qual profeta chamou fogo do céu no Monte Carmelo?", ["Isaías","Elias","Jeremias","Amós"], "B", 2, "AT", "1 Reis", "1 Reis 18:38", "Deus respondeu à oração de Elias com fogo do céu."),
+  q("Quantos discípulos Jesus escolheu?", ["10","12","70","14"], "B", 2, "NT", "Lucas", "Lucas 6:13", "Jesus escolheu doze homens para serem seus apóstolos."),
+  q("Quem escreveu o livro de Lamentações?", ["Isaías","Ezequiel","Jeremias","Daniel"], "C", 2, "AT", "Lamentações", "Lamentações 1:1", "A tradição bíblica atribui o livro a Jeremias."),
+  q("Qual é o primeiro mandamento citado por Jesus?", ["Não matarás","Amarás o Senhor teu Deus","Não roubarás","Honra teu pai"], "B", 2, "NT", "Mateus", "Mateus 22:37-38", "Jesus chamou de grande mandamento amar a Deus de todo o coração."),
+  q("Qual esposa de Abraão deu à luz a Isaque?", ["Rebeca","Sara","Raquel","Miriã"], "B", 2, "AT", "Gênesis", "Gênesis 21:2-3", "Sara deu à luz Isaque na velhice."),
+  q("Em qual ilha João escreveu Apocalipse?", ["Chipre","Patmos","Creta","Malta"], "B", 2, "NT", "Apocalipse", "Apocalipse 1:9", "João estava na ilha de Patmos por causa da Palavra de Deus."),
+  q("Quem era o principal perseguidor dos cristãos antes da conversão?", ["Pedro","Saulo","Barnabé","Silas"], "B", 2, "NT", "Atos", "Atos 9:1-4", "Saulo perseguiu a igreja antes de encontrar Jesus no caminho de Damasco."),
+  q("Qual livro registra a queda das muralhas de Jericó?", ["Juízes","Josué","Jó","Êxodo"], "B", 2, "AT", "Josué", "Josué 6:20", "As muralhas caíram depois que o povo rodeou a cidade por sete dias."),
+  q("Quem sucedeu Moisés como líder de Israel?", ["Calebe","Josué","Eleazar","Otniel"], "B", 2, "AT", "Josué", "Josué 1:1-2", "Deus escolheu Josué para suceder Moisés."),
+  q("Qual rei escreveu muitos dos Salmos?", ["Saul","Davi","Salomão","Ezequias"], "B", 3, "AT", "Salmos", "Salmos 3:1", "Davi é associado a grande parte dos Salmos."),
+  q("Quem foi vendido pelos irmãos e tornou-se governador do Egito?", ["Benjamim","José","Judá","Rúben"], "B", 3, "AT", "Gênesis", "Gênesis 37:28", "José foi vendido pelos irmãos e elevado no Egito."),
+  q("Qual profeta casou-se com Gômer como símbolo da infidelidade de Israel?", ["Oseias","Amós","Joel","Jonas"], "A", 3, "AT", "Oseias", "Oseias 1:2", "Deus instruiu Oseias a casar-se com Gômer."),
+  q("Qual cidade foi o destino da missão de Jonas?", ["Tiro","Nínive","Damasco","Babilônia"], "B", 3, "AT", "Jonas", "Jonas 1:2", "Deus enviou Jonas para anunciar arrependimento a Nínive."),
+  q("Qual era o nome romano da estrada por onde Paulo viajou até Damasco?", ["Via Ápia","Estrada Real","Estrada de Damasco","Via Egnácia"], "C", 3, "NT", "Atos", "Atos 9:2", "Saulo pediu cartas para prender cristãos em Damasco."),
+  q("Qual profeta viu um vale cheio de ossos secos?", ["Ezequiel","Jeremias","Isaías","Daniel"], "A", 3, "AT", "Ezequiel", "Ezequiel 37:1-10", "A visão dos ossos secos simbolizou o restabelecimento de Israel."),
+  q("Quem foi a primeira pessoa a ver Jesus ressuscitado segundo João?", ["Maria Madalena","Pedro","João","Maria, mãe de Jesus"], "A", 3, "NT", "João", "João 20:14-16", "Maria Madalena viu Jesus após o sepulcro estar vazio."),
+  q("Qual rei babilônico viu os três jovens na fornalha?", ["Ciro","Nabucodonosor","Belsazar","Dario"], "B", 3, "AT", "Daniel", "Daniel 3:24-25", "Nabucodonosor viu quatro homens na fornalha."),
+  q("Em qual epístola Paulo desenvolve a comparação entre a lei e a fé?", ["Romanos","Efésios","Filemom","Colossenses"], "A", 3, "NT", "Romanos", "Romanos 3:28", "Romanos explica a justificação pela fé."),
+  q("Qual livro relata diretamente o retorno dos exilados com Zorobabel?", ["Esdras","Neemias","Ester","Josué"], "A", 3, "AT", "Esdras", "Esdras 2:2", "Esdras registra o retorno do exílio sob Zorobabel."),
+  q("Qual dos quatro seres vivos não aparece em Apocalipse 4?", ["Leão","Touro","Homem","Dragão"], "D", 4, "NT", "Apocalipse", "Apocalipse 4:7", "A visão menciona leão, touro, rosto humano e águia."),
+  q("Quem foi o sumo sacerdote que deu abrigo a Davi em Nobe?", ["Abiatar","Aimeleque","Eli","Zadoque"], "B", 4, "AT", "1 Samuel", "1 Samuel 21:1", "Aimeleque recebeu Davi em Nobe."),
+  q("No cálice da Última Ceia, qual palavra não aparece no texto sinóptico sobre o sangue?", ["Aliança","Pacto","Nova aliança","Perdão"], "D", 4, "NT", "Lucas", "Lucas 22:20", "Lucas fala da nova aliança no sangue de Jesus."),
+  q("Qual foi a principal obra de Neemias ao retornar a Jerusalém?", ["Reconstruir o templo","Reconstruir os muros","Reabrir a escola","Criar o sanedrim"], "B", 4, "AT", "Neemias", "Neemias 2:17", "Neemias liderou a reconstrução dos muros."),
+  q("Na visão de Daniel 7, qual animal representa o quarto reino?", ["Leão","Urso","Leopardo","Uma besta terrível"], "D", 4, "NT", "Daniel", "Daniel 7:7", "O quarto reino é descrito como uma besta terrível e espantosa."),
+  q("Qual discípulo era coletor de impostos antes de seguir Jesus?", ["Bartolomeu","Mateus","Simão","Tadeu"], "B", 4, "NT", "Mateus", "Mateus 9:9", "Mateus era cobrador de impostos antes de ser chamado."),
+  q("Quem subiu ao monte Sinai pela segunda vez para receber novas tábuas?", ["Josué","Moisés","Arão","Calebe"], "B", 4, "AT", "Êxodo", "Êxodo 34:1-4", "Moisés recebeu novas tábuas depois da quebra das primeiras."),
+  q("Qual profeta menor profetizou contra Edom?", ["Obadias","Miqueias","Ageu","Zacarias"], "A", 4, "AT", "Obadias", "Obadias 1:1", "Obadias anunciou o julgamento contra Edom."),
+  q("Qual carta começa com a frase 'Paulo, chamado para ser apóstolo'?", ["Gálatas","Romanos","Efésios","Colossenses"], "B", 4, "NT", "Romanos", "Romanos 1:1", "Romanos apresenta Paulo como apóstolo chamado por Jesus."),
+  q("Quantas igrejas recebem mensagens no início de Apocalipse?", ["5","7","12","4"], "B", 4, "NT", "Apocalipse", "Apocalipse 1:11", "João escreve a sete igrejas da Ásia."),
+  q("Qual era a cidade natal de Paulo?", ["Antioquia","Tarso","Éfeso","Corinto"], "B", 4, "NT", "Atos", "Atos 22:3", "Paulo declara que nasceu em Tarso da Cilícia."),
+  q("Em Levítico, quem morreu queimado por oferecer fogo estranho?", ["Nadabe e Abiú","Coré e Datã","Eli e Hofni","Saul e Jônatas"], "A", 4, "AT", "Levítico", "Levítico 10:1-2", "Nadabe e Abiú ofereceram fogo estranho diante do Senhor."),
+  q("Qual livro é escrito como carta geral mas começa com um pedido de perseverança?", ["Tiago","Hebreus","2 Pedro","Judas"], "B", 4, "NT", "Hebreus", "Hebreus 10:23", "Hebreus incentiva a perseverança na fé."),
+  q("Qual rei pediu sabedoria a Deus e recebeu mais riqueza e honra?", ["Davi","Salomão","Ezequias","Josias"], "B", 4, "AT", "1 Reis", "1 Reis 3:12-13", "Deus deu a Salomão sabedoria, riqueza e honra."),
+  q("Qual livro termina com a promessa de que Jesus voltará?", ["Apocalipse","Judas","Hebreus","1 João"], "A", 4, "NT", "Apocalipse", "Apocalipse 22:20", "Apocalipse encerra com a oração 'Vem, Senhor Jesus'."),
+  q("Qual foi o primeiro homem criado por Deus no relato de Gênesis?", ["Adão","Noé","Abraão","Jacó"], "A", 1, "AT", "Gênesis", "Gênesis 2:7", "Deus formou o homem do pó da terra."),
+  q("Qual mulher foi criada como companheira do primeiro homem?", ["Sara","Rebeca","Eva","Raquel"], "C", 1, "AT", "Gênesis", "Gênesis 3:20", "Adão deu à sua mulher o nome de Eva."),
+  q("Em qual jardim viviam o primeiro homem e a primeira mulher?", ["Getsêmani","Éden","Carmelo","Betânia"], "B", 1, "AT", "Gênesis", "Gênesis 2:8", "Deus colocou o homem no jardim do Éden."),
+  q("Quem matou seu irmão Abel?", ["Sete","Caim","Isaque","Esaú"], "B", 1, "AT", "Gênesis", "Gênesis 4:8", "Caim atacou e matou seu irmão Abel."),
+  q("Qual sinal apareceu como lembrança da aliança após o dilúvio?", ["Uma estrela","Uma nuvem de fogo","O arco nas nuvens","Uma pomba dourada"], "C", 1, "AT", "Gênesis", "Gênesis 9:13", "O arco nas nuvens foi dado como sinal da aliança."),
+  q("Qual era o nome da esposa de Abraão que foi mãe de Isaque?", ["Sara","Lia","Raquel","Zípora"], "A", 1, "AT", "Gênesis", "Gênesis 21:2–3", "Sara deu à luz Isaque a Abraão."),
+  q("Qual filho de Abraão e Sara nasceu na velhice deles?", ["Ismael","Isaque","Esaú","José"], "B", 1, "AT", "Gênesis", "Gênesis 21:1–3", "Isaque nasceu de Sara e Abraão na velhice."),
+  q("Qual era o nome do irmão gêmeo de Jacó?", ["Esaú","Judá","Benjamim","Arão"], "A", 1, "AT", "Gênesis", "Gênesis 25:24–26", "Esaú e Jacó eram filhos de Isaque e Rebeca."),
+  q("Que novo nome Jacó recebeu?", ["Israel","Moisés","Josué","Levi"], "A", 1, "AT", "Gênesis", "Gênesis 32:28", "Jacó recebeu o nome Israel."),
+  q("Quem recebeu uma túnica especial de seu pai Jacó?", ["José","Caim","Noé","Arão"], "A", 1, "AT", "Gênesis", "Gênesis 37:3", "Jacó presenteou José com uma túnica especial."),
+  q("Quem foi encontrado em um cesto no rio quando era bebê?", ["Samuel","Moisés","Davi","Isaque"], "B", 1, "AT", "Êxodo", "Êxodo 2:3–10", "A filha do faraó encontrou o menino Moisés junto ao rio."),
+  q("Quem era o irmão de Moisés e falou ao faraó com ele?", ["Arão","Josué","Calebe","Hur"], "A", 1, "AT", "Êxodo", "Êxodo 4:14–16", "Arão, irmão de Moisés, foi chamado para ajudá-lo a falar."),
+  q("De qual país Moisés conduziu os israelitas para fora?", ["Egito","Babilônia","Assíria","Roma"], "A", 1, "AT", "Êxodo", "Êxodo 12:31–42", "Os israelitas saíram do Egito após as pragas."),
+  q("Em qual monte Moisés recebeu os mandamentos?", ["Sinai","Carmelo","Sião","Oliveiras"], "A", 1, "AT", "Êxodo", "Êxodo 19:20; 20:1–17", "Deus falou com Moisés no monte Sinai."),
+  q("Como era chamado o alimento enviado ao povo no deserto?", ["Maná","Trigo","Mel","Uvas"], "A", 1, "AT", "Êxodo", "Êxodo 16:14–15", "O povo recebeu maná durante a jornada no deserto."),
+  q("Qual mar se abriu para a passagem dos israelitas?", ["Mar Vermelho","Mar Morto","Mar da Galileia","Mar Mediterrâneo"], "A", 1, "AT", "Êxodo", "Êxodo 14:21–22", "As águas se dividiram e os israelitas atravessaram em terra seca."),
+  q("Que construção o povo fez enquanto Moisés estava no monte?", ["Um bezerro de ouro","Uma arca de madeira","Um templo de pedra","Uma torre de prata"], "A", 1, "AT", "Êxodo", "Êxodo 32:1–4", "O povo fez um bezerro de ouro durante a ausência de Moisés.")
+];
+
+questions.push(
+  q("Qual era a profissão de Abel?", ["Pastor de ovelhas","Pescador","Oleiro","Carpinteiro"], "A", 2, "AT", "Gênesis", "Gênesis 4:2", "Abel cuidava de ovelhas; Caim cultivava a terra."),
+  q("Qual ave voltou à arca com uma folha de oliveira?", ["Corvo","Pomba","Águia","Pardal"], "B", 2, "AT", "Gênesis", "Gênesis 8:11", "A pomba voltou a Noé trazendo uma folha de oliveira."),
+  q("Qual sobrinho acompanhou Abrão em sua partida?", ["Ló","Labão","Esaú","Ismael"], "A", 2, "AT", "Gênesis", "Gênesis 12:4–5", "Ló, sobrinho de Abrão, partiu com ele."),
+  q("Que nome recebeu o filho de Abraão com Hagar?", ["Ismael","Isaque","Jacó","José"], "A", 2, "AT", "Gênesis", "Gênesis 16:15", "Hagar deu à luz Ismael, filho de Abrão."),
+  q("Quem era a esposa de Isaque?", ["Rebeca","Miriã","Sara","Hagar"], "A", 2, "AT", "Gênesis", "Gênesis 24:67", "Isaque recebeu Rebeca como esposa."),
+  q("Qual irmão vendeu seu direito de primogenitura a Jacó?", ["Esaú","José","Levi","Judá"], "A", 2, "AT", "Gênesis", "Gênesis 25:29–34", "Esaú trocou seu direito por uma refeição preparada por Jacó."),
+  q("Quem era o pai de José e Benjamim?", ["Jacó","Ismael","Abraão","Arão"], "A", 2, "AT", "Gênesis", "Gênesis 35:22–24", "José e Benjamim eram filhos de Jacó e Raquel."),
+  q("Em qual país José interpretou os sonhos do faraó?", ["Egito","Canaã","Assíria","Babilônia"], "A", 2, "AT", "Gênesis", "Gênesis 41:14–16", "José interpretou os sonhos diante do faraó no Egito."),
+  q("Qual era o nome da irmã de Moisés e Arão?", ["Miriã","Débora","Ester","Noemi"], "A", 2, "AT", "Êxodo", "Êxodo 15:20", "Miriã é identificada como irmã de Arão."),
+  q("De que maneira Deus apareceu a Moisés no monte Horebe?", ["Em uma sarça que ardia","Em um arco nas nuvens","Em uma coluna de pedra","Em um poço"], "A", 2, "AT", "Êxodo", "Êxodo 3:1–4", "Moisés viu uma sarça que ardia sem se consumir."),
+  q("Quem era o sogro de Moisés que lhe aconselhou a escolher auxiliares?", ["Jetro","Labão","Faraó","Potifar"], "A", 2, "AT", "Êxodo", "Êxodo 18:17–24", "Jetro aconselhou Moisés a compartilhar a responsabilidade de julgar o povo."),
+  q("Que construção portátil era usada como lugar de encontro e culto no deserto?", ["Tabernáculo","Torre de Babel","Palácio de Salomão","Muralha de Jericó"], "A", 2, "AT", "Êxodo", "Êxodo 25:8–9", "O tabernáculo foi construído conforme as instruções dadas a Moisés."),
+  q("Quem recebeu a missão de suceder Moisés como líder do povo?", ["Josué","Isaque","Arão","José"], "A", 2, "AT", "Deuteronômio", "Deuteronômio 31:7–8", "Moisés encorajou Josué para conduzir o povo."),
+  q("Qual era o nome da esposa de Moisés, filha de Jetro?", ["Zípora","Sara","Lia","Rebeca"], "A", 2, "AT", "Êxodo", "Êxodo 2:21", "Moisés casou-se com Zípora, filha de Reuel, também chamado Jetro."),
+  q("Quantos espias foram enviados por Moisés para observar Canaã?", ["Doze","Dois","Sete","Quarenta"], "A", 2, "AT", "Números", "Números 13:1–16", "Moisés enviou um homem de cada uma das doze tribos."),
+  q("Quem eram os dois espias que encorajaram o povo a entrar na terra?", ["Josué e Calebe","Moisés e Arão","Davi e Jônatas","Elias e Eliseu"], "A", 2, "AT", "Números", "Números 14:6–9", "Josué e Calebe confiaram que o povo poderia entrar na terra."),
+  q("Qual personagem recebeu de Deus a promessa de que teria descendentes numerosos?", ["Abrão","Faraó","Potifar","Balaão"], "A", 3, "AT", "Gênesis", "Gênesis 15:5", "Deus convidou Abrão a olhar para as estrelas como imagem de sua descendência."),
+  q("Que nome recebeu a cidade onde as línguas foram confundidas?", ["Babel","Betel","Jericó","Hebrom"], "A", 3, "AT", "Gênesis", "Gênesis 11:9", "O nome Babel está ligado ao relato da confusão das línguas."),
+  q("Quem acolheu três visitantes perto dos carvalhais de Manre?", ["Abraão","Isaque","Noé","José"], "A", 3, "AT", "Gênesis", "Gênesis 18:1–8", "Abraão recebeu três visitantes e lhes ofereceu alimento."),
+  q("Que cidade foi destruída depois que Ló saiu dela?", ["Sodoma","Nínive","Belém","Jericó"], "A", 3, "AT", "Gênesis", "Gênesis 19:15–25", "Ló e sua família foram retirados de Sodoma antes da destruição."),
+  q("Qual era o nome da mãe de Jacó e Esaú?", ["Rebeca","Sara","Raquel","Asenate"], "A", 3, "AT", "Gênesis", "Gênesis 25:21–26", "Rebeca era esposa de Isaque e mãe dos gêmeos."),
+  q("Como se chamava o pai de Lia e Raquel?", ["Labão","Jetro","Potifar","Faraó"], "A", 3, "AT", "Gênesis", "Gênesis 29:16", "Lia e Raquel eram filhas de Labão."),
+  q("Qual filho de Jacó era irmão de José por parte de pai e mãe?", ["Benjamim","Rúben","Levi","Judá"], "A", 3, "AT", "Gênesis", "Gênesis 35:24", "José e Benjamim eram filhos de Raquel e Jacó."),
+  q("Quem propôs que José fosse vendido aos ismaelitas?", ["Judá","Benjamim","Faraó","Isaque"], "A", 3, "AT", "Gênesis", "Gênesis 37:26–27", "Judá sugeriu vender José em vez de matá-lo."),
+  q("Qual funcionário egípcio comprou José?", ["Potifar","Jetro","Labão","Abimeleque"], "A", 3, "AT", "Gênesis", "Gênesis 39:1", "Potifar, oficial do faraó, comprou José."),
+  q("Quantos anos de fartura foram anunciados nos sonhos do faraó?", ["Sete","Doze","Quarenta","Três"], "A", 3, "AT", "Gênesis", "Gênesis 41:29", "José explicou que haveria sete anos de grande fartura."),
+  q("Qual irmão de José ficou no Egito enquanto os demais voltavam a Canaã?", ["Simeão","Benjamim","Judá","Rúben"], "A", 3, "AT", "Gênesis", "Gênesis 42:24", "José reteve Simeão enquanto os irmãos retornavam."),
+  q("Que objeto foi colocado no saco de Benjamim por ordem de José?", ["Uma taça de prata","Um anel de ouro","Uma espada","Uma pedra preciosa"], "A", 3, "AT", "Gênesis", "Gênesis 44:1–2", "A taça de José foi colocada no saco de Benjamim."),
+  q("Qual foi a primeira praga anunciada sobre o Egito?", ["As águas se tornaram sangue","Uma nuvem de gafanhotos","A escuridão por três dias","A morte dos primogênitos"], "A", 3, "AT", "Êxodo", "Êxodo 7:19–20", "As águas foram transformadas em sangue."),
+  q("O que os israelitas colocaram nos umbrais de suas portas na primeira Páscoa?", ["Sangue do cordeiro","Azeite","Água do rio","Cinzas"], "A", 3, "AT", "Êxodo", "Êxodo 12:7", "O sangue do animal foi colocado nas laterais e na parte superior das portas."),
+  q("Quem sustentou os braços de Moisés junto com Hur na batalha contra Amaleque?", ["Arão","Josué","Jetro","Calebe"], "A", 3, "AT", "Êxodo", "Êxodo 17:12", "Arão e Hur apoiaram os braços de Moisés."),
+  q("Qual tribo foi separada para o serviço ligado ao tabernáculo?", ["Levi","Judá","Benjamim","Dã"], "A", 3, "AT", "Números", "Números 3:5–9", "Os levitas foram apresentados para servir junto ao tabernáculo."),
+  q("Qual objeto Moisés levantou para que os feridos por serpentes olhassem?", ["Uma serpente de bronze","Uma lança de ouro","Uma vara de prata","Uma pedra branca"], "A", 3, "AT", "Números", "Números 21:8–9", "Moisés fez uma serpente de bronze e a colocou sobre uma haste."),
+  q("De qual monte Moisés viu a terra antes de morrer?", ["Nebo","Carmelo","Horebe","Tabor"], "A", 3, "AT", "Deuteronômio", "Deuteronômio 34:1–5", "Moisés subiu ao monte Nebo, de onde viu a terra."),
+  q("Qual homem viveu 969 anos segundo a genealogia de Gênesis?", ["Matusalém","Enoque","Noé","Sete"], "A", 4, "AT", "Gênesis", "Gênesis 5:27", "A genealogia atribui a Matusalém 969 anos."),
+  q("Qual era o nome do pai de Noé?", ["Lameque","Enos","Cainã","Jafé"], "A", 4, "AT", "Gênesis", "Gênesis 5:28–29", "Lameque foi o pai de Noé."),
+  q("Quais eram os três filhos de Noé mencionados no relato do dilúvio?", ["Sem, Cam e Jafé","Caim, Abel e Sete","Rúben, Simeão e Levi","Esaú, Jacó e José"], "A", 4, "AT", "Gênesis", "Gênesis 6:10", "Os filhos mencionados são Sem, Cam e Jafé."),
+  q("Qual rei de Salém trouxe pão e vinho a Abrão?", ["Melquisedeque","Abimeleque","Balaque","Faraó"], "A", 4, "AT", "Gênesis", "Gênesis 14:18", "Melquisedeque, rei de Salém e sacerdote, trouxe pão e vinho."),
+  q("Qual era o nome da serva de Sara que deu à luz Ismael?", ["Hagar","Zilpa","Bila","Miriã"], "A", 4, "AT", "Gênesis", "Gênesis 16:1–4", "Hagar era serva egípcia de Sara."),
+  q("Como se chamava a mãe de José e Benjamim?", ["Raquel","Lia","Rebeca","Sara"], "A", 4, "AT", "Gênesis", "Gênesis 35:24", "Raquel era a mãe de José e Benjamim."),
+  q("Que nome José deu ao seu primeiro filho no Egito?", ["Manassés","Efraim","Gérson","Eleazar"], "A", 4, "AT", "Gênesis", "Gênesis 41:51", "José deu ao primogênito o nome Manassés."),
+  q("Qual era o nome do segundo filho de José no Egito?", ["Efraim","Manassés","Levi","Gade"], "A", 4, "AT", "Gênesis", "Gênesis 41:52", "Efraim foi o nome dado ao segundo filho."),
+  q("Qual região do Egito foi dada à família de José para morar?", ["Gósen","Midiã","Moabe","Edom"], "A", 4, "AT", "Gênesis", "Gênesis 47:5–6", "O faraó permitiu que a família de José habitasse em Gósen."),
+  q("Qual era o nome da mãe de Moisés?", ["Joquebede","Miriã","Débora","Rute"], "A", 4, "AT", "Êxodo", "Êxodo 6:20", "Joquebede era esposa de Anrão e mãe de Arão e Moisés."),
+  q("Qual artesão foi chamado para trabalhar na construção do tabernáculo?", ["Bezalel","Sansão","Neemias","Esdras"], "A", 4, "AT", "Êxodo", "Êxodo 31:1–5", "Bezalel recebeu habilidade para realizar trabalhos artísticos."),
+  q("Quem ajudou Bezalel na obra do tabernáculo?", ["Aoliabe","Mardoqueu","Natã","Joabe"], "A", 4, "AT", "Êxodo", "Êxodo 31:6", "Aoliabe foi designado para trabalhar com Bezalel."),
+  q("Qual líder foi engolido pela terra após se rebelar contra Moisés?", ["Corá","Balaão","Jetro","Calebe"], "A", 4, "AT", "Números", "Números 16:1–3,31–33", "A rebelião de Corá e seus companheiros terminou com a abertura da terra."),
+  q("Qual sacerdote morreu no monte Hor?", ["Arão","Samuel","Eli","Zadoque"], "A", 4, "AT", "Números", "Números 20:25–28", "Arão morreu no monte Hor, e Eleazar recebeu suas vestes."),
+  q("Que filho de Arão recebeu as vestes sacerdotais no monte Hor?", ["Eleazar","Nadabe","Abiú","Samuel"], "A", 4, "AT", "Números", "Números 20:26–28", "Moisés vestiu Eleazar com as vestes de Arão."),
+  q("Qual rei mandou chamar Balaão para amaldiçoar Israel?", ["Balaque","Davi","Ciro","Saul"], "A", 4, "AT", "Números", "Números 22:2–6", "Balaque, rei de Moabe, enviou mensageiros a Balaão."),
+  q("Que animal falou com Balaão durante a viagem?", ["Uma jumenta","Um camelo","Um cavalo","Uma ovelha"], "A", 4, "AT", "Números", "Números 22:28", "O relato descreve a jumenta falando com Balaão.")
+);
+
+function q(text, options, correct, difficulty, testament, book, reference, explanation) {
+  return { id: cryptoId(text), text, options, correct, difficulty, testament, book, reference, explanation };
+}
+function cryptoId(text) {
+  let hash = 0;
+  for (let i = 0; i < text.length; i++) hash = ((hash << 5) - hash + text.charCodeAt(i)) | 0;
+  return Math.abs(hash).toString(36);
+}
+
+function resetPreviousEconomy() {
+  if (localStorage.getItem("biblia_economy_reset_v2") === "done") return;
+  const keys = Array.from({ length:localStorage.length }, (_, index) => localStorage.key(index));
+  keys.filter(key => key.startsWith("biblia_attempts_")).forEach(key => localStorage.removeItem(key));
+  ["biblia_wallet","biblia_inventory","biblia_unlocked_modes","biblia_sections_initialized"]
+    .forEach(key => localStorage.removeItem(key));
+  localStorage.setItem("biblia_economy_reset_v2", "done");
+}
+
+resetPreviousEconomy();
+
+let state = {
+  screen: "lobby",
+  playerName: localStorage.getItem("biblia_player") || "",
+  account: JSON.parse(localStorage.getItem("biblia_account") || JSON.stringify(defaultAccount)),
+  loggedIn: localStorage.getItem("biblia_logged_in") === "true",
+  profile: JSON.parse(localStorage.getItem("biblia_profile") || '{"sex":"male","skin":"#D98A6A","hairStyle":"bagunçado","eyeColor":"#5B3A29","hairColor":"#A44A32","outfit":"laranja","emotion":"neutral"}'),
+  inventory: JSON.parse(localStorage.getItem("biblia_inventory") || '{"skins":[],"hair":[],"outfits":[],"backgrounds":[],"glasses":[],"hats":[],"accessories":[]}'),
+  wallet: Number(localStorage.getItem("biblia_wallet") || 0),
+  mode: "PENTATEUCH",
+  level: 0,
+  selected: null,
+  confirmed: false,
+  score: 0,
+  questions: [],
+  usedIds: new Set(),
+  gameMode: null,
+  trophyEligible: false,
+  lifelines: { eliminate: true, hint: true, skips: [true, true, true] },
+  helpExpressionActive: false,
+  confirmationExpressionActive: false,
+  hintOpen: false,
+  sound: localStorage.getItem("biblia_sound") !== "off",
+  audioContext: null,
+  timerId: null,
+  timerCallback: null,
+  timerTickAt: null,
+  secondsLeft: 30,
+  profileConfigured: localStorage.getItem("biblia_profile_configured") === "true",
+  profileFirstCustomizationUsed: localStorage.getItem("biblia_profile_free_used") === "true",
+  unlockedModes: JSON.parse(localStorage.getItem("biblia_unlocked_modes") || '["PENTATEUCH"]')
+};
+
+if (localStorage.getItem("biblia_sections_initialized") !== "true") {
+  state.unlockedModes = ["PENTATEUCH"];
+  localStorage.setItem("biblia_unlocked_modes", JSON.stringify(state.unlockedModes));
+  localStorage.setItem("biblia_sections_initialized", "true");
+}
+
+const svgCharacterSlots = [
+  { id:"hair-back", label:"Cabelo atrás", order:0 },
+  { id:"base", label:"Modelo base alternativo", order:1 },
+  { id:"skin", label:"Pele e rosto", order:10 },
+  { id:"clothes", label:"Roupas anteriores", order:30 },
+  { id:"pants", label:"Calça", order:31 },
+  { id:"shirt", label:"Camisa", order:32 },
+  { id:"shoes", label:"Sapato", order:33 },
+  { id:"face", label:"Olhos e expressão", order:40 },
+  { id:"nose", label:"Nariz", order:45 },
+  { id:"mouth", label:"Boca", order:47 },
+  { id:"hair-front", label:"Cabelo à frente", order:50 },
+  { id:"accessories", label:"Acessórios", order:60 }
+];
+const svgCatalogs = { male:{ files:null, error:"" }, female:{ files:null, error:"" } };
+const svgCatalogRequests = { male:0, female:0 };
+const svgBases = { male:"Imagens/Masculino/Base-Masculina.svg", female:"Imagens/Feminino/Base-Feminina.svg" };
+const defaultCharacterId = "bafac759-2176-404d-9b92-e2d8d03df70a";
+const defaultCharacter = { selections:null, error:"" };
+const hintSampleProfile = { sex:"male" };
+
+function svgSelections(profile, sex) {
+  return profile.svgParts?.[sex] || (sex === "male" ? defaultCharacter.selections : null) || {};
+}
+
+function needsDefaultCharacter(profile, sex) {
+  return sex === "male" && !profile.svgParts?.male;
+}
+
+function refreshSvgAvatars() {
+  document.querySelectorAll(".svg-avatar").forEach(element => {
+    const profile = element.dataset.avatarSource === "hint" ? hintSampleProfile : state.profile;
+    element.outerHTML = avatarMarkup(element.dataset.emotion, element.dataset.compact === "true", profile);
+  });
+  if (document.querySelector("#svgOptions")) renderSvgOptions();
+}
+
+async function loadDefaultCharacter() {
+  try {
+    const response = await fetch("/api/personagens/combinacoes?sexo=male", { cache:"no-store" });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const combinations = await response.json();
+    if (!Array.isArray(combinations)) throw new Error("Lista de combinações inválida.");
+    const combination = combinations.find(item => item.id === defaultCharacterId);
+    if (!combination?.selections || typeof combination.selections !== "object") {
+      throw new Error("A combinação Homem Empresário não foi encontrada.");
+    }
+    const selections = {};
+    for (const slot of svgCharacterSlots) {
+      const reference = combination.selections[slot.id];
+      if (!reference || reference.hidden) {
+        selections[slot.id] = "";
+      } else if (reference.builtin && slot.id === "base") {
+        selections.base = "";
+      } else if (typeof reference.name === "string" && typeof reference.id === "string" &&
+                 reference.id === `pasta:${slot.id}:${reference.name}`) {
+        selections[slot.id] = reference.name;
+      } else {
+        throw new Error(`Peça inválida na combinação: ${slot.label}.`);
+      }
+    }
+    defaultCharacter.selections = selections;
+    defaultCharacter.error = "";
+  } catch (error) {
+    defaultCharacter.error = error.message;
+    console.error("Erro ao carregar o personagem padrão:", error);
+  }
+  refreshSvgAvatars();
+}
+
+function svgDefaultFace(files) {
+  const faces = files.filter(file => file.slot === "face");
+  return faces.find(file => /normal/i.test(file.name))?.name ||
+    faces.find(file => /feliz/i.test(file.name))?.name || faces[0]?.name || "";
+}
+
+function avatarMarkup(emotion = "neutral", compact = false, profile = state.profile) {
+  const sex = profile.sex === "female" ? "female" : "male";
+  const catalog = svgCatalogs[sex];
+  const files = catalog.files || [];
+  const selections = svgSelections(profile, sex);
+  const missingDefaultParts = needsDefaultCharacter(profile, sex) && catalog.files && defaultCharacter.selections
+    ? svgCharacterSlots.filter(slot => slot.id !== "base" && selections[slot.id] &&
+        !files.some(file => file.slot === slot.id && file.name === selections[slot.id])).map(slot => slot.label)
+    : [];
+  const defaultFace = selections.face === undefined ? svgDefaultFace(files) : selections.face;
+  const emotionPattern = { happy:/feliz/i, sad:/triste/i, worried:/medo/i }[emotion];
+  const expression = emotionPattern && !emotionPattern.test(defaultFace || "")
+    ? files.find(file => file.slot === "face" && emotionPattern.test(file.name)) : null;
+  const face = expression?.name || defaultFace;
+  const sadMouth = emotion === "sad" && selections.mouth
+    ? files.find(file => file.slot === "mouth" && /triste/i.test(file.name)) : null;
+  const selectedBase = files.find(file => file.slot === "base" && file.name === selections.base);
+  const layers = [{ url:selectedBase?.url || svgBases[sex], order:1 }];
+  for (const slot of svgCharacterSlots) {
+    if (slot.id === "base") continue;
+    const name = slot.id === "face" ? face : slot.id === "mouth" && sadMouth ? sadMouth.name : selections[slot.id];
+    const file = files.find(item => item.slot === slot.id && item.name === name);
+    if (file) layers.push({ url:file.url, order:slot.order });
+  }
+  return `<div class="svg-avatar${compact ? " compact" : ""}" data-emotion="${escapeHtml(emotion)}" data-compact="${compact}" data-avatar-source="${profile === hintSampleProfile ? "hint" : "player"}">
+    ${layers.map(layer => `<img src="${escapeHtml(layer.url)}" alt="" style="z-index:${layer.order}" />`).join("")}
+    ${catalog.error || (needsDefaultCharacter(profile, sex) && defaultCharacter.error)
+      ? `<span class="svg-avatar-error">Não foi possível carregar o personagem.</span>`
+      : missingDefaultParts.length ? `<span class="svg-avatar-error">Peças ausentes: ${escapeHtml(missingDefaultParts.join(", "))}.</span>` : ""}
+  </div>`;
+}
+
+async function loadSvgCatalog(sex) {
+  const request = ++svgCatalogRequests[sex];
+  try {
+    const response = await fetch(`/api/personagens/arquivos?sexo=${sex}`, { cache:"no-store" });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const files = await response.json();
+    if (!Array.isArray(files) || files.some(file => !file || typeof file.slot !== "string" ||
+        typeof file.name !== "string" || typeof file.url !== "string" || !file.url.startsWith("/Imagens/") ||
+        (file.hairBack !== undefined && (file.slot !== "hair-front" || typeof file.hairBack !== "string")))) {
+      throw new Error("Catálogo de peças inválido.");
+    }
+    if (request !== svgCatalogRequests[sex]) return;
+    svgCatalogs[sex] = { files, error:"" };
+  } catch (error) {
+    if (request !== svgCatalogRequests[sex]) return;
+    svgCatalogs[sex] = { files:null, error:error.message };
+    console.error(`Erro ao carregar peças ${sex}:`, error);
+  }
+  refreshSvgAvatars();
+}
+
+loadDefaultCharacter();
+loadSvgCatalog("male");
+loadSvgCatalog("female");
+
+const modeOptionDetails = [
+  ["PENTATEUCH","Pentateuco","Gênesis a Deuteronômio","▣"],
+  ["HISTORY","Livros Históricos","Josué a Ester","▥"],
+  ["POETRY","Livros Poéticos","Jó a Cantares","♫"],
+  ["MAJOR","Profetas Maiores","Isaías a Daniel","◇"],
+  ["MINOR","Profetas Menores","Oseias a Malaquias","◈"],
+  ["GOSPEL_ACTS","Evangelhos e Atos","Mateus a Atos","✚"],
+  ["PAULINE","Cartas Paulinas","Romanos a Filemom","✉"],
+  ["GENERAL","Cartas Gerais","Hebreus a Judas","✦"],
+  ["REVELATION","Apocalipse","Profecia final","♛"],
+  ["AT","Antigo Testamento","Todas as seções do AT","▥"],
+  ["NT","Novo Testamento","Todas as seções do NT","✚"],
+  ["ALL","Bíblia Toda","Todo o Antigo e Novo Testamento","▣"]
+];
+
+const interfaceIcons = {
+  home:'<path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 21v-7h6v7"/>',
+  chart:'<path d="M4 20h16M6 17v-5m6 5V5m6 12V9"/>',
+  library:'<path d="M4 20V4h4v16M9 20V4h4v16m2-15 3-1 3 15-3 1z"/><path d="M4 8h4m1 0h4"/>',
+  trophy:'<path d="M7 4h10v4a5 5 0 0 1-10 0zM9 21h6m-3-8v8M7 6H4v2a4 4 0 0 0 4 4m9-6h3v2a4 4 0 0 1-4 4"/>',
+  shop:'<path d="M4 9h16l-1 11H5zM8 9V7a4 4 0 0 1 8 0v2"/>',
+  help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4 2c-1 .7-1.5 1.1-1.5 2.5M12 17h.01"/>',
+  district:'<circle cx="12" cy="7" r="3"/><path d="M6 20v-1a6 6 0 0 1 12 0v1M4 12a3 3 0 0 0-1 5m17-5a3 3 0 0 1 1 5"/>',
+  character:'<circle cx="12" cy="7" r="3"/><path d="M5 21v-2a7 7 0 0 1 14 0v2M18 4v4m-2-2h4"/>',
+  crown:'<path d="m3 7 4 3 5-6 5 6 4-3-2 10H5zM5 20h14"/>',
+  lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/>'
+};
+
+function interfaceIcon(name) {
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${interfaceIcons[name]}</svg>`;
+}
+
+function formatTalents(value) {
+  return value.toLocaleString("pt-BR", { minimumFractionDigits:2, maximumFractionDigits:2 });
+}
+
+function nextSectionPrice() {
+  const purchased = modes.filter(mode => mode.books && mode.value !== "PENTATEUCH" && state.unlockedModes.includes(mode.value)).length;
+  return Math.round(5000 * 1.2 ** purchased) / 100;
+}
+
+function modeOptionsMarkup() {
+  return modeOptionDetails.map(([value,name,description,icon]) => {
+    const aggregate = ["AT","NT","ALL"].includes(value);
+    const unlocked = state.unlockedModes.includes(value);
+    const secondary = aggregate
+      ? (unlocked ? "Desbloqueado automaticamente" : "Bloqueado · desbloqueio automático")
+      : `${description}${unlocked ? "" : ` · Bloqueado · ${formatTalents(nextSectionPrice())} talentos`}`;
+    return `<button class="mode-option ${state.mode === value ? "selected" : ""} ${unlocked ? "" : "locked"}" data-mode="${value}">
+      <span class="mode-icon">${icon}</span>
+      <span><strong>${name}</strong><small>${secondary}</small></span>
+      <i aria-hidden="true">${unlocked ? "✓" : interfaceIcon("lock")}</i>
+    </button>`;
+  }).join("");
+}
+
+function bindModeOptions() {
+  document.querySelectorAll(".mode-option").forEach(button => button.addEventListener("click", () => {
+    const mode = button.dataset.mode;
+    if (!state.unlockedModes.includes(mode)) {
+      unlockMode(mode);
+      return;
+    }
+    state.mode = mode;
+    document.querySelectorAll(".mode-option").forEach(option => option.classList.remove("selected"));
+    button.classList.add("selected");
+    const selectedModeName = document.querySelector("#selectedModeName");
+    if (selectedModeName) selectedModeName.textContent = modes.find(item => item.value === mode).name;
+  }));
+}
+
+function renderLobby() {
+  if (state.loggedIn === false) {
+    renderAccountScreen();
+    return;
+  }
+  state.screen = "lobby";
+  updateAggregateModes();
+  const attempts = getPlayerAttempts().slice(0,5);
+  const progress = playerTrophyProgress(getLibraryData());
+  app.innerHTML = `
+    <main class="dashboard-app">
+      <nav class="top-nav">
+        <button class="brand-lockup" id="brandHome" aria-label="Meu Farol">
+          <span class="brand-book">▣</span>
+          <strong>MEU FAROL</strong>
+        </button>
+        <button class="nav-menu-toggle" id="navToggle" aria-label="Abrir menu">☰</button>
+        <div class="nav-links" id="navLinks">
+          <button class="nav-link active" id="navHome" aria-current="page" aria-label="Início" title="Início">${interfaceIcon("home")}<small>Início</small></button>
+          <button class="nav-link" id="navPerformance" aria-label="Meu Desempenho" title="Meu Desempenho">${interfaceIcon("chart")}<small>Meu Desempenho</small></button>
+          <button class="nav-link" id="navLibrary" aria-label="Biblioteca" title="Biblioteca">${interfaceIcon("library")}<small>Biblioteca</small></button>
+          <button class="nav-link" id="navAchievements" aria-label="Conquistas" title="Conquistas">${interfaceIcon("trophy")}<small>Conquistas</small></button>
+          <button class="nav-link" id="shopButton" aria-label="Loja" title="Loja">${interfaceIcon("shop")}<small>Loja</small></button>
+          <button class="nav-link" id="navHelp" aria-label="Ajuda" title="Ajuda">${interfaceIcon("help")}<small>Ajuda</small></button>
+          <button class="nav-link" id="navDistrict" aria-label="Distrito" title="Distrito">${interfaceIcon("district")}<small>Distrito</small></button>
+          <button class="nav-link" id="navChallenge" aria-label="Desafiar" title="Desafiar">${interfaceIcon("trophy")}<small>Desafiar</small></button>
+        </div>
+        <div class="nav-profile">
+          <button class="language-button">PT <span>⌄</span></button>
+          <div class="nav-player">
+            <button class="avatar-button" id="profileMenuToggle" title="Opções do perfil" aria-label="Opções do perfil" aria-expanded="false" aria-controls="profileMenu">${avatarMarkup("neutral", true)}</button>
+            <span class="player-level">Nível ${progress.level}</span>
+            <div class="profile-menu" id="profileMenu" hidden>
+              <strong class="profile-menu-username">@${escapeHtml(state.account?.username || "")}</strong>
+              <button id="customizeCharacter">Personalizar personagem</button>
+              <a id="navCharacterStudio" href="personagens.html">Estúdio de Personagens</a>
+              <button id="editName">Editar jogador</button>
+              <button id="logoutAccount">Sair da conta</button>
+            </div>
+          </div>
+          <button class="logout-button" id="soundToggle">${state.sound ? "Som ligado" : "Som desligado"} <span>♪</span></button>
+        </div>
+      </nav>
+
+      <section class="dashboard">
+        <div class="dashboard-hero-row">
+          <article class="hero-banner">
+            <div class="hero-glow" aria-hidden="true"></div>
+            <div class="hero-sparkles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+            <img class="hero-lighthouse" src="Imagens/Farol.svg" alt="" aria-hidden="true">
+            <div class="hero-copy">
+              <span>Bem-vindo ao</span>
+              <h1>MEU FAROL</h1>
+              <p>Teste seus conhecimentos e conquiste grandes pontuações!</p>
+              <button class="hero-start" id="startGame"><span class="play-icon">▶</span> Iniciar Quiz</button>
+            </div>
+            <div class="lobby-character" aria-hidden="true">
+              ${avatarMarkup("neutral", true)}
+            </div>
+          </article>
+
+          <article class="talent-card">
+            <div class="talent-heading">
+              <div class="trophy-icon">${interfaceIcon("crown")}</div>
+              <div><small>Seu Perfil &amp; Talentos</small><strong id="talentScore">${formatTalents(state.wallet)}</strong></div>
+            </div>
+            <button class="top-button" id="rankingButton">${interfaceIcon("trophy")} Top 10 Rankings</button>
+            <div class="profile-quick-links">
+              <div class="profile-progress" title="${progress.earned} de ${progress.maximum} troféus conquistados. A progressão exige também os livros de cada seção."><small>PROGRESSO</small><strong>Nível ${progress.level} · ${progress.earned}/${progress.maximum}</strong></div>
+              <button class="outfit-collection" id="outfitCollection">${interfaceIcon("character")}<span>Coleção de<br>Trajes</span></button>
+            </div>
+          </article>
+        </div>
+
+        <div class="dashboard-bottom-row">
+          <article class="white-card ranking-card">
+            <header class="card-header">
+              <h2><span>♛</span> Meu Progresso</h2>
+              <button id="viewAll">Ver todos <b>→</b></button>
+            </header>
+            <div class="ranking-list">
+              ${attempts.length ? attempts.map((entry,index) => `
+                <div class="champion-row attempt-row">
+                  <span class="rank-position">${index + 1}</span>
+                  <span class="champion-avatar attempt-icon">${entry.reason === "WIN" ? "✓" : entry.reason === "STOP" ? "■" : "×"}</span>
+                  <strong class="champion-name">${formatAttemptDate(entry.date)}</strong>
+                  <span class="champion-score">${entry.score.toLocaleString("pt-BR")}</span>
+                  <span class="champion-trophy">♛</span>
+                </div>`).join("") : `
+                <div class="empty-ranking"><span>${interfaceIcon("trophy")}</span><strong>Seu progresso começa agora</strong><small>Complete uma partida para registrar data e pontuação.</small></div>`}
+            </div>
+          </article>
+
+          <article class="white-card mode-card">
+            <header class="card-header"><h2><span>◎</span> Modo do Jogo</h2></header>
+            <div class="mode-options">
+              ${modeOptionsMarkup()}
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+  `;
+  document.querySelector("#startGame").addEventListener("click", renderModeSelection);
+  const profileToggle = document.querySelector("#profileMenuToggle");
+  const profileMenu = document.querySelector("#profileMenu");
+  const closeProfileMenu = () => {
+    profileMenu.hidden = true;
+    profileToggle.setAttribute("aria-expanded", "false");
+  };
+  profileToggle.addEventListener("click", () => {
+    profileMenu.hidden = !profileMenu.hidden;
+    profileToggle.setAttribute("aria-expanded", String(!profileMenu.hidden));
+  });
+  document.querySelector(".dashboard-app").addEventListener("click", event => {
+    if (!event.target.closest(".nav-player")) closeProfileMenu();
+  });
+  document.querySelector(".dashboard-app").addEventListener("keydown", event => {
+    if (event.key === "Escape" && !profileMenu.hidden) {
+      closeProfileMenu();
+      profileToggle.focus();
+    }
+  });
+  document.querySelector("#customizeCharacter").addEventListener("click", () => openCharacterCustomizer("edit"));
+  document.querySelector("#editName").addEventListener("click", editPlayerName);
+  document.querySelector("#logoutAccount").addEventListener("click", () => logoutAccount());
+  document.querySelector("#soundToggle").addEventListener("click", toggleSound);
+  document.querySelector("#brandHome").addEventListener("click", renderLobby);
+  document.querySelector("#navHome").addEventListener("click", renderLobby);
+  document.querySelector("#navPerformance").addEventListener("click", () => renderPerformance());
+  document.querySelector("#navLibrary").addEventListener("click", () => renderLibrary());
+  document.querySelector("#navAchievements").addEventListener("click", () => {
+    renderLibrary();
+    document.querySelector("#trophyShelf").scrollIntoView({ behavior:"smooth", block:"start" });
+  });
+  document.querySelector("#navHelp").addEventListener("click", () => {
+    showModal('<h2>Como jogar</h2><p>Ao iniciar o quiz, escolha ou confirme o modo do jogo. Depois, responda às perguntas de dificuldade progressiva e use seus talentos para desbloqueios e itens da biblioteca.</p><div class="modal-actions"><button class="modal-primary" id="closeHelp">Fechar</button></div>');
+    document.querySelector("#closeHelp").addEventListener("click", closeModal);
+  });
+  document.querySelector("#navDistrict").addEventListener("click", renderDistrict);
+  document.querySelector("#navChallenge").addEventListener("click", () => renderChallenge());
+  document.querySelector("#rankingButton").addEventListener("click", () => renderDistrict());
+  document.querySelector("#outfitCollection").addEventListener("click", () => openCharacterCustomizer("edit"));
+  document.querySelector("#viewAll").addEventListener("click", () => renderPerformance());
+  document.querySelector("#navToggle").addEventListener("click", () => document.querySelector("#navLinks").classList.toggle("open"));
+  document.querySelector("#shopButton")?.addEventListener("click", () => openShop());
+  bindModeOptions();
+  playOpening();
+}
+
+function normalizeUsername(value) {
+  return String(value || "").trim().toLowerCase();
+}
+
+function isValidUsername(value) {
+  return /^[a-z][a-z0-9._]{2,19}$/.test(normalizeUsername(value));
+}
+
+function getRegisteredUsernames() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(usernameRegistryKey) || "[]");
+    return Array.isArray(stored) ? stored : [];
+  } catch {
+    return [];
+  }
+}
+
+function isUsernameAvailable(username, email = "") {
+  const normalized = normalizeUsername(username);
+  const normalizedEmail = String(email).trim().toLowerCase();
+  return !demoRankingUsers.some(user => user.username === normalized) &&
+    !getRegisteredUsernames().some(entry =>
+    normalizeUsername(entry.username) === normalized &&
+    String(entry.email || "").trim().toLowerCase() !== normalizedEmail
+  );
+}
+
+function saveRegisteredUsername(username, email) {
+  const normalized = normalizeUsername(username);
+  const normalizedEmail = String(email).trim().toLowerCase();
+  const registered = getRegisteredUsernames().filter(entry =>
+    String(entry.email || "").trim().toLowerCase() !== normalizedEmail
+  );
+  registered.push({ username:normalized, email:normalizedEmail });
+  localStorage.setItem(usernameRegistryKey, JSON.stringify(registered));
+}
+
+function renderDistrict(activeDivision = "church") {
+  state.screen = "district";
+  const organizations = state.account?.organizations || null;
+  const linked = Boolean(organizations && Object.values(organizations).some(Boolean));
+  const totalScore = getPlayerAttempts().reduce((total, attempt) => total + (Number(attempt.score) || 0), 0);
+  const divisions = [
+    { key:"church", label:"Minha Igreja" },
+    { key:"district", label:"Meu Distrito" },
+    { key:"field", label:"Meu Campo" },
+    { key:"union", label:"Minha União" }
+  ];
+  const username = state.account?.username || "";
+  const currentUser = username ? {
+    username,
+    avatar: username.charAt(0).toUpperCase(),
+    score: totalScore,
+    ...(organizations || defaultDistrictUnits),
+    current: true
+  } : null;
+  const rankingByDivision = Object.fromEntries(divisions.map(division => {
+    const groupValue = organizations?.[division.key] || defaultDistrictUnits[division.key];
+    const members = demoRankingUsers.filter(user => user[division.key] === groupValue);
+    if (currentUser && linked) members.push(currentUser);
+    members.sort((left, right) => right.score - left.score);
+    return [division.key, members];
+  }));
+  const currentPositions = Object.fromEntries(divisions.map(division => [
+    division.key,
+    currentUser && linked
+      ? rankingByDivision[division.key].findIndex(user => user.current) + 1
+      : null
+  ]));
+  const selectedDivision = divisions.find(division => division.key === activeDivision) || divisions[0];
+  const selectedRanking = rankingByDivision[selectedDivision.key];
+  const podiumUsers = selectedRanking.slice(0, 3);
+  const podiumOrder = [podiumUsers[1], podiumUsers[0], podiumUsers[2]];
+
+  app.innerHTML = `
+    <main class="dashboard-app district-app">
+      <nav class="district-nav">
+        <div class="brand-lockup"><span class="brand-book">▣</span><strong>MEU FAROL</strong></div>
+        <button class="district-back" id="districtBack">← Voltar ao início</button>
+      </nav>
+      <section class="district-content">
+        <header class="district-heading">
+          <span>COMUNIDADE MEU FAROL</span>
+          <h1>Pontuação geral</h1>
+          <p>Veja sua posição e acompanhe os destaques da comunidade.</p>
+        </header>
+        <div class="district-notice">
+          <strong>Prévia demonstrativa</strong>
+          <span>Os concorrentes e as pontuações abaixo são fictícios. Seu cadastro e suas pontuações continuam neste navegador; o ranking real entre pessoas será conectado futuramente.</span>
+        </div>
+        ${!state.account ? `
+          <section class="district-link-card">
+            <h2>Vincule seu perfil</h2>
+            <p>Entre ou cadastre-se para escolher um nome de usuário e associar seu perfil às unidades do sistema.</p>
+            <button class="district-link-button" id="districtAccount">Entrar ou cadastrar</button>
+          </section>
+        ` : !username ? `
+          <section class="district-username-card">
+            <h2>Defina seu nome de usuário</h2>
+            <p>Escolha um identificador exclusivo para aparecer nos rankings demonstrativos.</p>
+            <label for="districtUsername">Nome de usuário</label>
+            <div class="district-username-entry"><span>@</span><input id="districtUsername" maxlength="20" autocomplete="username" /></div>
+            <small class="district-username-rules">3–20 caracteres; comece com uma letra. Use letras sem acento, números, ponto ou sublinhado.</small>
+            <p class="district-username-error" id="districtUsernameError" role="alert"></p>
+            <button class="district-link-button" id="saveDistrictUsername">Salvar nome de usuário</button>
+          </section>
+        ` : ""}
+        ${state.account && !linked ? `
+          <section class="district-link-card">
+            <h2>Vincule-se às unidades cadastradas</h2>
+            <p>Associe seu perfil à hierarquia disponível para ver sua posição demonstrativa em cada nível.</p>
+            <div class="district-default-units">
+              ${divisions.map(({key,label}) => `<span><small>${label}</small><strong>${escapeHtml(defaultDistrictUnits[key])}</strong></span>`).join("")}
+            </div>
+            <button class="district-link-button" id="linkDefaultDistrict">Vincular às unidades cadastradas</button>
+          </section>
+        ` : linked ? `
+          <section class="district-membership">
+            <header><h2>Minha comunidade</h2><button class="district-change-link" id="changeDistrictLink">Alterar</button></header>
+            <div class="district-default-units">
+              ${divisions.map(({key,label}) => `<span><small>${label}</small><strong>${escapeHtml(organizations[key] || defaultDistrictUnits[key])}</strong></span>`).join("")}
+            </div>
+          </section>
+        ` : ""}
+        <section class="district-rankings">
+          <header class="district-rankings-heading">
+            <div><h2>Minha posição</h2><span>Pontuação acumulada: ${totalScore.toLocaleString("pt-BR")}</span></div>
+            <div class="district-viewer">
+              <i class="district-viewer-avatar">${avatarMarkup("neutral", true)}</i>
+              <span><small>Seu perfil</small><strong>${username ? `@${escapeHtml(username)}` : state.account ? "Defina seu nome de usuário" : "Entre ou cadastre-se"}</strong></span>
+            </div>
+          </header>
+          <div class="district-rank-grid">
+            ${divisions.map(({key,label}) => `
+              <article class="district-rank-card ${currentPositions[key] ? "has-position" : ""}">
+                <small>${label}</small>
+                <strong>${linked ? escapeHtml(organizations[key] || defaultDistrictUnits[key]) : "Vínculo pendente"}</strong>
+                <div class="district-rank-position"><span>${currentPositions[key] ? `#${currentPositions[key]}` : "—"}</span><small>de ${rankingByDivision[key].length} participantes</small></div>
+              </article>
+            `).join("")}
+          </div>
+        </section>
+        <section class="district-leaderboard">
+          <header class="district-leaderboard-heading">
+            <div><h2>Top 3 · ${selectedDivision.label}</h2><span>Os três primeiros desta divisão</span></div>
+            <div class="district-division-tabs" role="tablist" aria-label="Nível do ranking">
+              ${divisions.map(({key,label}) => `<button role="tab" aria-selected="${selectedDivision.key === key}" class="${selectedDivision.key === key ? "active" : ""}" data-district-level="${key}">${label}</button>`).join("")}
+            </div>
+          </header>
+          <div class="district-podium">
+            ${podiumOrder.map((user,index) => {
+              const place = index === 1 ? 1 : index === 0 ? 2 : 3;
+              return user ? `
+                <article class="district-podium-user place-${place} ${user.current ? "current-user" : ""}">
+                  <div class="district-avatar ${user.current ? "my-avatar" : ""}">${user.current ? avatarMarkup("neutral", true) : escapeHtml(user.avatar)}</div>
+                  <strong>@${escapeHtml(user.username)}</strong>
+                  <span>${user.current ? "Você" : "Participante"}</span>
+                  <div class="district-podium-step"><b>${place}º</b><small>${user.score.toLocaleString("pt-BR")} pts</small></div>
+                </article>
+              ` : `<article class="district-podium-user place-${place} empty-podium"><div class="district-avatar">?</div><strong>Sem participante</strong><span>—</span><div class="district-podium-step"><b>${place}º</b></div></article>`;
+            }).join("")}
+          </div>
+          <div class="district-table-wrap">
+            <table class="district-table">
+              <thead><tr><th>Posição</th><th>Usuário</th><th>Pontuação</th><th>Igreja</th><th>Distrito</th><th>Campo</th></tr></thead>
+              <tbody>
+                ${selectedRanking.slice(0, 10).map((user,index) => `
+                  <tr class="${user.current ? "current-user-row" : ""}">
+                    <td><strong>#${index + 1}</strong></td>
+                    <td><span class="district-table-user"><i class="district-table-avatar">${user.current ? avatarMarkup("neutral", true) : escapeHtml(user.avatar)}</i><b>@${escapeHtml(user.username)}${user.current ? " · Você" : ""}</b></span></td>
+                    <td>${user.score.toLocaleString("pt-BR")} pts</td>
+                    <td>${escapeHtml(user.church)}</td>
+                    <td>${escapeHtml(user.district)}</td>
+                    <td>${escapeHtml(user.field)}</td>
+                  </tr>
+                `).join("")}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+    </main>
+  `;
+  document.querySelector("#districtBack").addEventListener("click", renderLobby);
+  document.querySelector("#districtAccount")?.addEventListener("click", () => openAccountFlow());
+  document.querySelector("#linkDefaultDistrict")?.addEventListener("click", linkToDefaultDistrict);
+  document.querySelector("#changeDistrictLink")?.addEventListener("click", linkToDefaultDistrict);
+  document.querySelector("#saveDistrictUsername")?.addEventListener("click", saveDistrictUsername);
+  document.querySelectorAll("[data-district-level]").forEach(button => button.addEventListener("click", () => renderDistrict(button.dataset.districtLevel)));
+}
+
+function saveDistrictUsername() {
+  const input = document.querySelector("#districtUsername");
+  const username = normalizeUsername(input.value);
+  const error = document.querySelector("#districtUsernameError");
+  if (!isValidUsername(username)) {
+    error.textContent = "Use 3–20 caracteres, começando por uma letra; somente letras sem acento, números, ponto e sublinhado.";
+    input.focus();
+    return;
+  }
+  if (!isUsernameAvailable(username, state.account.email)) {
+    error.textContent = "Esse nome de usuário já está registrado neste navegador. Escolha outro.";
+    input.focus();
+    return;
+  }
+  state.account.username = username;
+  saveRegisteredUsername(username, state.account.email);
+  localStorage.setItem("biblia_account", JSON.stringify(state.account));
+  renderDistrict();
+}
+
+function linkToDefaultDistrict() {
+  if (!state.account) {
+    openAccountFlow();
+    return;
+  }
+  state.account.organizations = { ...defaultDistrictUnits };
+  localStorage.setItem("biblia_account", JSON.stringify(state.account));
+  renderDistrict();
+}
+
+function renderModeSelection() {
+  state.screen = "modeSelection";
+  updateAggregateModes();
+  const selectedMode = modes.find(item => item.value === state.mode) || modes[0];
+  app.innerHTML = `
+    <main class="dashboard-app mode-selection-app">
+      <nav class="mode-selection-nav">
+        <div class="brand-lockup"><span class="brand-book">▣</span><strong>MEU FAROL</strong></div>
+        <button class="mode-selection-back" id="backToLobby">← Voltar ao início</button>
+      </nav>
+      <section class="mode-selection-content">
+        <header class="mode-selection-heading">
+          <span>PREPARAÇÃO DA PARTIDA</span>
+          <h1>Escolha o modo do jogo</h1>
+          <p>Selecione uma seção desbloqueada ou confirme o modo atual antes de começar.</p>
+        </header>
+        <div class="mode-selection-grid">
+          ${modeOptionsMarkup()}
+        </div>
+        <footer class="mode-selection-footer">
+          <div class="mode-selection-current"><small>Modo selecionado</small><strong id="selectedModeName">${escapeHtml(selectedMode.name)}</strong></div>
+          <div class="mode-selection-actions">
+            <button class="mode-selection-cancel" id="cancelModeSelection">Voltar</button>
+            <button class="mode-selection-confirm" id="confirmMode">Confirmar modo e iniciar quiz <span>→</span></button>
+          </div>
+        </footer>
+      </section>
+    </main>
+  `;
+  document.querySelector("#backToLobby").addEventListener("click", renderLobby);
+  document.querySelector("#cancelModeSelection").addEventListener("click", renderLobby);
+  document.querySelector("#confirmMode").addEventListener("click", ensurePlayerThenStart);
+  bindModeOptions();
+}
+
+function updateAggregateModes() {
+  const oldTestament = ["PENTATEUCH","HISTORY","POETRY","MAJOR","MINOR"];
+  const newTestament = ["GOSPEL_ACTS","PAULINE","GENERAL","REVELATION"];
+  if (oldTestament.every(section => state.unlockedModes.includes(section))) {
+    if (!state.unlockedModes.includes("AT")) state.unlockedModes.push("AT");
+  }
+  if (newTestament.every(section => state.unlockedModes.includes(section))) {
+    if (!state.unlockedModes.includes("NT")) state.unlockedModes.push("NT");
+  }
+  if (state.unlockedModes.includes("AT") && state.unlockedModes.includes("NT")) {
+    if (!state.unlockedModes.includes("ALL")) state.unlockedModes.push("ALL");
+  }
+  localStorage.setItem("biblia_unlocked_modes", JSON.stringify(state.unlockedModes));
+}
+
+function showInsufficientBalance(message) {
+  message.textContent = "Saldo insuficiente. Acerte mais perguntas para ganhar mais talentos!";
+  message.hidden = false;
+}
+
+function unlockMode(mode) {
+  if (["AT","NT","ALL"].includes(mode)) {
+    showModal(`
+      <h2>${mode === "AT" ? "Antigo Testamento" : mode === "NT" ? "Novo Testamento" : "Bíblia Toda"} bloqueado</h2>
+      <p>${mode === "AT" ? "Desbloqueie todas as seções do Antigo Testamento." : mode === "NT" ? "Desbloqueie todas as seções do Novo Testamento." : "Desbloqueie o Antigo Testamento e o Novo Testamento."}</p>
+      <div class="modal-actions"><button class="modal-primary" id="closeAggregate">Entendi</button></div>
+    `);
+    document.querySelector("#closeAggregate").addEventListener("click", closeModal);
+    return;
+  }
+  const cost = nextSectionPrice();
+  const names = {
+    HISTORY:"Livros Históricos",
+    POETRY:"Livros Poéticos",
+    MAJOR:"Profetas Maiores",
+    MINOR:"Profetas Menores",
+    GOSPEL_ACTS:"Evangelhos e Atos",
+    PAULINE:"Cartas Paulinas",
+    GENERAL:"Cartas Gerais",
+    REVELATION:"Apocalipse"
+  };
+  showModal(`
+    <h2>Desbloquear ${names[mode]}</h2>
+    <p>Saldo atual: <strong>♛ ${formatTalents(state.wallet)}</strong></p>
+    <p>Custo: <strong>♛ ${formatTalents(cost)}</strong></p>
+    <p class="insufficient-balance" id="unlockBalanceMessage" role="alert" hidden></p>
+    <div class="modal-actions">
+      <button class="modal-secondary" id="cancelUnlock">Cancelar</button>
+      <button class="modal-primary" id="confirmUnlock">Desbloquear</button>
+    </div>
+  `);
+  document.querySelector("#cancelUnlock").addEventListener("click", closeModal);
+  document.querySelector("#confirmUnlock").addEventListener("click", () => {
+    if (state.wallet < cost) {
+      showInsufficientBalance(document.querySelector("#unlockBalanceMessage"));
+      return;
+    }
+    state.wallet = Math.round((state.wallet - cost) * 100) / 100;
+    state.unlockedModes.push(mode);
+    updateAggregateModes();
+    localStorage.setItem("biblia_wallet", state.wallet);
+    localStorage.setItem("biblia_unlocked_modes", JSON.stringify(state.unlockedModes));
+    closeModal();
+    if (state.screen === "modeSelection") renderModeSelection();
+    else renderLobby();
+  });
+}
+
+function ensurePlayerThenStart() {
+  if (state.profileConfigured) startGame();
+  else openCharacterCustomizer();
+}
+
+function renderAccountScreen(mode = state.account ? "login" : "register") {
+  state.screen = "account";
+  openAccountFlow(mode, true);
+}
+
+function logoutAccount() {
+  state.loggedIn = false;
+  localStorage.setItem("biblia_logged_in", "false");
+  renderAccountScreen("login");
+}
+
+function finishAccountLogin(account) {
+  state.playerName = account.name;
+  state.profile.sex = account.sex;
+  state.wallet = 500;
+  state.loggedIn = true;
+  state.profileConfigured = true;
+  localStorage.setItem("biblia_wallet", "500");
+  localStorage.setItem("biblia_logged_in", "true");
+  localStorage.setItem("biblia_player", account.name);
+  localStorage.setItem("biblia_account", JSON.stringify(account));
+  localStorage.setItem("biblia_profile", JSON.stringify(state.profile));
+  localStorage.setItem("biblia_profile_configured", "true");
+  closeModal();
+  renderLobby();
+}
+
+function openAccountFlow(mode, asPage = false) {
+  const account = mode === "login" && state.account ? state.account : (mode === "register" ? null : (state.account ? state.account : null));
+  const accountMarkup = `
+    <form class="account-modal" id="accountForm">
+      <div class="account-tabs">
+        <button type="button" class="${account ? "" : "active"}" id="registerTab">Cadastrar</button>
+        <button type="button" class="${account ? "active" : ""}" id="loginTab">Entrar</button>
+      </div>
+      <h2>${account ? "Entrar na sua conta" : "Criar minha conta"}</h2>
+      ${account ? `
+        <div class="account-fields">
+          <label>Email<input id="accountEmail" type="email" value="${escapeHtml(account.email || "")}" autocomplete="email"></label>
+          <label>Senha<input id="accountPassword" type="password" autocomplete="current-password"></label>
+          ${account.email === defaultAccount.email ? `<small class="account-default-hint">Conta padrão: <strong>${escapeHtml(defaultAccount.email)}</strong> · senha <strong>${escapeHtml(defaultAccount.password)}</strong></small>` : ""}
+          <small class="account-auth-error" id="accountAuthError" role="alert"></small>
+        </div>
+      ` : `
+        <div class="account-fields">
+          <label>Nome completo<input id="accountName" maxlength="24" value="${escapeHtml(state.playerName)}" autocomplete="name"></label>
+          <label>Nome de usuário<input id="accountUsername" maxlength="20" autocomplete="username" placeholder="ex.: ana.silva"></label>
+          <small class="account-username-rules">Obrigatório e exclusivo neste navegador: 3–20 caracteres, começa com letra; use letras sem acento, números, ponto ou sublinhado.</small>
+          <small class="account-username-error" id="accountUsernameError" role="alert"></small>
+          <div class="account-row">
+            <label>Data de nascimento<input id="accountBirth" type="date" autocomplete="bday"></label>
+            <label>Sexo<select id="accountSex"><option value="male">Masculino</option><option value="female">Feminino</option></select></label>
+          </div>
+          <label>Email<input id="accountEmail" type="email" autocomplete="email"></label>
+          <label>Senha<input id="accountPassword" type="password" minlength="4" autocomplete="new-password"></label>
+            <div class="account-org-section">
+              <strong>Vinculação comunitária <small>(opcional)</small></strong>
+              <p>Selecione qualquer unidade para vincular seu perfil à hierarquia cadastrada, ou faça isso depois pela aba Distrito.</p>
+              <div class="account-org-fields">
+                <label>Igreja
+                  <select id="accountChurch"><option value="">Não informar agora</option><option value="Uniaene">Uniaene</option></select>
+                </label>
+                <label>Distrito
+                  <select id="accountDistrict"><option value="">Não informar agora</option><option value="Capoeiruçu">Capoeiruçu</option></select>
+                </label>
+                <label>Campo
+                  <select id="accountField"><option value="">Não informar agora</option><option value="Associação Bahia Sul">Associação Bahia Sul</option></select>
+                </label>
+                <label>União
+                  <select id="accountUnion"><option value="">Não informar agora</option><option value="União Leste Brasileira">União Leste Brasileira</option></select>
+                </label>
+              </div>
+            </div>
+        </div>
+      `}
+      <div class="modal-actions">
+        ${asPage ? "" : '<button type="button" class="modal-secondary" id="cancelAccount">Cancelar</button>'}
+        <button type="submit" class="modal-primary" id="saveAccount">${account ? "Entrar" : "Criar conta"}</button>
+      </div>
+    </form>
+  `;
+  if (asPage) {
+    document.querySelector(".modal-backdrop")?.remove();
+    app.innerHTML = `<main class="account-entry-screen"><section class="account-entry-card">
+      <span class="account-entry-brand">MEU FAROL</span>${accountMarkup}
+    </section></main>`;
+  } else {
+    showModal(accountMarkup);
+    document.querySelector(".modal-backdrop").classList.add("account-flow-backdrop");
+    document.querySelector("#cancelAccount").addEventListener("click", closeModal);
+  }
+  document.querySelector("#registerTab")?.addEventListener("click", () => openAccountFlow("register", asPage));
+  document.querySelector("#loginTab")?.addEventListener("click", () => openAccountFlow("login", asPage));
+
+  document.querySelector("#accountForm").addEventListener("submit", event => {
+    event.preventDefault();
+    if (account) {
+      const email = document.querySelector("#accountEmail").value.trim().toLowerCase();
+      const password = document.querySelector("#accountPassword").value;
+      if (email !== String(account.email || "").trim().toLowerCase() || password !== String(account.password || "")) {
+        document.querySelector(".account-modal").classList.add("account-error");
+        document.querySelector("#accountAuthError").textContent = "Email ou senha incorretos. Confira os dados cadastrados.";
+        return;
+      }
+      finishAccountLogin(account);
+      return;
+    }
+    const name = document.querySelector("#accountName").value.trim();
+    const username = normalizeUsername(document.querySelector("#accountUsername").value);
+    const birth = document.querySelector("#accountBirth").value;
+    const sex = document.querySelector("#accountSex").value;
+    const email = document.querySelector("#accountEmail").value.trim();
+    const password = document.querySelector("#accountPassword").value;
+    const usernameError = document.querySelector("#accountUsernameError");
+    if (!isValidUsername(username)) {
+      usernameError.textContent = "Informe um nome com 3–20 caracteres, começando por uma letra, sem espaços ou acentos.";
+      document.querySelector("#accountUsername").focus();
+      return;
+    }
+    if (!isUsernameAvailable(username, email)) {
+      usernameError.textContent = "Esse nome já está registrado ou reservado para a demonstração. Escolha outro.";
+      document.querySelector("#accountUsername").focus();
+      return;
+    }
+    const hasOrganization = ["accountChurch","accountDistrict","accountField","accountUnion"]
+      .some(id => document.querySelector(`#${id}`).value);
+    if (name.length < 2 || !birth || !email.includes("@") || password.length < 4) {
+      document.querySelector(".account-modal").classList.add("account-error");
+      return;
+    }
+    state.playerName = name;
+    state.profile.sex = sex;
+    state.account = { name, username, birth, sex, email, password, organizations:hasOrganization ? { ...defaultDistrictUnits } : null };
+    state.wallet = 500;
+    state.loggedIn = true;
+    localStorage.setItem("biblia_wallet", "500");
+    localStorage.setItem("biblia_logged_in", "true");
+    saveRegisteredUsername(username, email);
+    localStorage.setItem("biblia_player", name);
+    localStorage.setItem("biblia_account", JSON.stringify(state.account));
+    localStorage.setItem("biblia_profile", JSON.stringify(state.profile));
+    closeModal();
+    openCharacterCustomizer();
+  });
+}
+
+function openCharacterCustomizer(mode = "initial") {
+  state.characterEditMode = mode;
+  state.characterOriginalProfile = structuredClone(state.profile);
+  state.characterPendingProfile = structuredClone(state.profile);
+  app.innerHTML = `
+    <main class="character-app">
+      <section class="character-shell">
+        <h1>PERSONALIZE SEU PERSONAGEM</h1>
+        <div class="character-layout">
+          <section class="character-preview">
+            ${avatarMarkup("neutral")}
+          </section>
+          <aside class="character-panel">
+            <h2>PERSONALIZAR</h2>
+            <div class="custom-mode-note">${mode === "initial" ? "Primeira personalização gratuita" : `Alterações pagas · ♛ ${characterCustomizationCost} por opção`}</div>
+            <div class="custom-section">
+              <strong>Sexo</strong>
+              <div class="sex-options">
+                <button class="sex-option ${state.profile.sex === "male" ? "selected" : ""}" data-sex="male">Masculino</button>
+                <button class="sex-option ${state.profile.sex === "female" ? "selected" : ""}" data-sex="female">Feminino</button>
+              </div>
+            </div>
+            <div id="svgOptions"></div>
+            <p id="svgCatalogStatus" class="svg-catalog-status" role="status"></p>
+            <p class="insufficient-balance" id="characterBalanceMessage" role="alert" hidden></p>
+            <div class="character-actions">
+              <button class="character-ready" id="characterReady">PRONTO ✓</button>
+              <button class="character-back" id="characterBack">VOLTAR</button>
+            </div>
+          </aside>
+        </div>
+      </section>
+    </main>
+  `;
+  bindCharacterCustomizer();
+  renderSvgOptions();
+  loadSvgCatalog(state.profile.sex === "female" ? "female" : "male");
+}
+
+function renderSvgOptions() {
+  const container = document.querySelector("#svgOptions");
+  if (!container) return;
+  const sex = state.profile.sex === "female" ? "female" : "male";
+  const catalog = svgCatalogs[sex];
+  const status = document.querySelector("#svgCatalogStatus");
+  document.querySelector("#characterReady").disabled = !catalog.files;
+  if (!catalog.files) {
+    container.replaceChildren();
+    status.textContent = catalog.error ? `Não foi possível carregar as peças: ${catalog.error}` : "Carregando peças…";
+    return;
+  }
+  const selections = svgSelections(state.characterPendingProfile, sex);
+  status.textContent = "As opções dependem das pastas do sexo escolhido. Itens do desenho anterior não são aplicados ao novo modelo.";
+  const defaultUnavailable = needsDefaultCharacter(state.characterPendingProfile, sex) && !defaultCharacter.selections;
+  if (defaultUnavailable) {
+    status.textContent = defaultCharacter.error
+      ? `Não foi possível carregar Homem Empresário: ${defaultCharacter.error}`
+      : "Carregando personagem padrão…";
+    document.querySelector("#characterReady").disabled = true;
+  } else if (needsDefaultCharacter(state.characterPendingProfile, sex)) {
+    const missing = svgCharacterSlots.filter(slot => slot.id !== "base" && selections[slot.id] &&
+      !catalog.files.some(file => file.slot === slot.id && file.name === selections[slot.id]));
+    if (missing.length) {
+      status.textContent = `Peças ausentes no personagem padrão: ${missing.map(slot => slot.label).join(", ")}.`;
+      document.querySelector("#characterReady").disabled = true;
+    }
+  }
+  const selectedHair = catalog.files.find(file => file.slot === "hair-front" && file.name === selections["hair-front"]);
+  if (selectedHair?.hairBack && !catalog.files.some(file => file.slot === "hair-back" && file.name === selectedHair.hairBack)) {
+    status.textContent = `Cabelo atrás ausente: ${selectedHair.hairBack}.`;
+    document.querySelector("#characterReady").disabled = true;
+  }
+  container.innerHTML = svgCharacterSlots.map(slot => {
+    const files = catalog.files.filter(file => file.slot === slot.id);
+    if (!files.length && slot.id === "clothes") return "";
+    const selected = slot.id === "face" && selections.face === undefined ? svgDefaultFace(catalog.files) : selections[slot.id] || "";
+    const missing = selected && !files.some(file => file.name === selected);
+    return `<label class="svg-option"><strong>${slot.label}</strong><select data-svg-slot="${slot.id}" ${defaultUnavailable ? "disabled" : ""}>
+      <option value="">${slot.id === "base" ? "Base padrão" : "Sem camada"}</option>
+      ${missing ? `<option value="${escapeHtml(selected)}" selected>${escapeHtml(selected)} (arquivo ausente)</option>` : ""}
+      ${files.map(file => `<option value="${escapeHtml(file.name)}" ${file.name === selected ? "selected" : ""}>${escapeHtml(file.name)}</option>`).join("")}
+    </select></label>`;
+  }).join("");
+  container.querySelectorAll("[data-svg-slot]").forEach(select => select.addEventListener("change", () => {
+    state.characterPendingProfile.svgParts ||= {};
+    state.characterPendingProfile.svgParts[sex] ||= { ...svgSelections(state.characterPendingProfile, sex) };
+    const parts = state.characterPendingProfile.svgParts[sex];
+    if (select.dataset.svgSlot === "hair-front") {
+      const previous = catalog.files.find(file => file.slot === "hair-front" && file.name === parts["hair-front"]);
+      const selected = catalog.files.find(file => file.slot === "hair-front" && file.name === select.value);
+      if (selected?.hairBack) parts["hair-back"] = selected.hairBack;
+      else if (previous?.hairBack && parts["hair-back"] === previous.hairBack) parts["hair-back"] = "";
+    }
+    parts[select.dataset.svgSlot] = select.value;
+    state.profile = structuredClone(state.characterPendingProfile);
+    renderSvgOptions();
+  }));
+  refreshCharacterPreview();
+}
+
+function bindCharacterCustomizer() {
+  document.querySelectorAll("[data-sex]").forEach(button => button.addEventListener("click", () => {
+    const sex = button.dataset.sex;
+    state.characterPendingProfile.sex = sex;
+    document.querySelectorAll("[data-sex]").forEach(item => item.classList.remove("selected"));
+    button.classList.add("selected");
+    state.profile = structuredClone(state.characterPendingProfile);
+    renderSvgOptions();
+    loadSvgCatalog(sex);
+  }));
+  document.querySelector("#characterBack").addEventListener("click", () => {
+    state.profile = structuredClone(state.characterOriginalProfile);
+    renderLobby();
+  });
+  document.querySelector("#characterReady").addEventListener("click", () => {
+    if (state.characterEditMode === "edit") {
+      const original = state.characterOriginalProfile;
+      const pending = state.characterPendingProfile;
+      const selectedValue = (profile, sex, slot) => {
+        const selected = svgSelections(profile, sex)[slot];
+        return selected === undefined && slot === "face" ? svgDefaultFace(svgCatalogs[sex].files || []) : selected || "";
+      };
+      const changedCount = Number(original.sex !== pending.sex) + ["male","female"].reduce((total, sex) => {
+        const oldFront = selectedValue(original, sex, "hair-front");
+        const newFront = selectedValue(pending, sex, "hair-front");
+        const oldBack = selectedValue(original, sex, "hair-back");
+        const newBack = selectedValue(pending, sex, "hair-back");
+        const files = svgCatalogs[sex].files || [];
+        const oldPair = files.find(file => file.slot === "hair-front" && file.name === oldFront)?.hairBack;
+        const newPair = files.find(file => file.slot === "hair-front" && file.name === newFront)?.hairBack;
+        const automaticBack = newPair || (oldPair && oldBack === oldPair ? "" : oldBack);
+        const linkedBackChange = oldFront !== newFront && oldBack !== newBack && newBack === automaticBack;
+        return total + svgCharacterSlots.filter(slot =>
+          !(slot.id === "hair-back" && linkedBackChange) &&
+          selectedValue(original, sex, slot.id) !== selectedValue(pending, sex, slot.id)).length;
+      }, 0);
+      const cost = changedCount * characterCustomizationCost;
+      if (cost > state.wallet) {
+        document.querySelector(".character-panel").classList.add("account-error");
+        showInsufficientBalance(document.querySelector("#characterBalanceMessage"));
+        return;
+      }
+      state.wallet = Math.round((state.wallet - cost) * 100) / 100;
+      localStorage.setItem("biblia_wallet", state.wallet);
+    }
+    state.profile = structuredClone(state.characterPendingProfile);
+    localStorage.setItem("biblia_profile", JSON.stringify(state.profile));
+    state.profileConfigured = true;
+    localStorage.setItem("biblia_profile_configured", "true");
+    state.profileFirstCustomizationUsed = true;
+    localStorage.setItem("biblia_profile_free_used", "true");
+    if (state.screen === "modeSelection") startGame();
+    else if (state.screen === "district") renderDistrict();
+    else renderLobby();
+  });
+}
+
+function refreshCharacterPreview() {
+  document.querySelector(".character-preview").innerHTML = avatarMarkup("neutral");
+}
+
+function editPlayerName() {
+  showModal(`
+    <h2>Seu nome de jogador</h2>
+    <p>Esta identificação será usada no ranking.</p>
+    <div class="player-name-field">
+      <input id="modalPlayerName" maxlength="24" value="${escapeHtml(state.playerName)}" autocomplete="name" />
+    </div>
+    <div class="modal-actions">
+      <button class="modal-secondary" id="cancelName">Cancelar</button>
+      <button class="modal-primary" id="saveName">Salvar</button>
+    </div>
+  `);
+  const input = document.querySelector("#modalPlayerName");
+  input.focus();
+  document.querySelector("#cancelName").addEventListener("click", closeModal);
+  document.querySelector("#saveName").addEventListener("click", () => {
+    const name = input.value.trim();
+    if (name.length < 2) {
+      input.classList.add("field-error");
+      input.focus();
+      return;
+    }
+    state.playerName = name;
+    localStorage.setItem("biblia_player", name);
+    closeModal();
+    renderLobby();
+  });
+}
+
+function questionMatchesMode(question, mode) {
+  if (mode.value === "ALL") return true;
+  if (mode.books) return mode.books.includes(question.book);
+  const section = modes.find(item => item.books?.includes(question.book));
+  return section?.testament === mode.testament;
+}
+
+function shuffleQuestionOptions(question) {
+  const correctIndex = "ABCD".indexOf(question.correct);
+  const options = question.options.map((text, index) => ({ text, correct:index === correctIndex }));
+  for (let index = options.length - 1; index > 0; index--) {
+    const swap = Math.floor(Math.random() * (index + 1));
+    [options[index], options[swap]] = [options[swap], options[index]];
+  }
+  return {
+    ...question,
+    options:options.map(option => option.text),
+    correct:"ABCD"[options.findIndex(option => option.correct)]
+  };
+}
+
+function startGame(practice = false) {
+  const mode = modes.find(item => item.value === state.mode);
+  const pools = questionLevelCounts.map((count, index) =>
+    questions.filter(question => question.difficulty === index + 1 && questionMatchesMode(question, mode)));
+  const missing = pools.map((pool, index) => pool.length < questionLevelCounts[index]
+    ? `${questionLevelNames[index]}: ${pool.length}/${questionLevelCounts[index]}`
+    : null).filter(Boolean);
+  if (!practice && missing.length) {
+    showModal(`
+      <h2>Perguntas em preparação</h2>
+      <p>${escapeHtml(mode.name)} ainda não tem perguntas suficientes em todos os níveis: ${missing.join(" · ")}.</p>
+      <p>Você pode jogar em treino com o banco atual, sem ganhar troféu, enquanto as demais perguntas são preparadas.</p>
+      <div class="modal-actions"><button class="modal-secondary" id="cancelPractice">Voltar</button><button class="modal-primary" id="startPractice">Jogar treino</button></div>
+    `);
+    document.querySelector("#cancelPractice").addEventListener("click", closeModal);
+    document.querySelector("#startPractice").addEventListener("click", () => { closeModal(); startGame(true); });
+    return;
+  }
+  state.level = 0;
+  state.score = 0;
+  state.selected = null;
+  state.confirmed = false;
+  state.gameMode = state.mode;
+  state.trophyEligible = !practice;
+  state.lifelines = { eliminate:true, hint:true, skips:[true, true, true] };
+  state.questions = (practice ? buildGameQuestions() : pools.flatMap((pool, index) => samplePool(pool, questionLevelCounts[index]))).map(shuffleQuestionOptions);
+  state.usedIds = new Set(state.questions.map(question => question.id));
+  state.screen = "game";
+  renderGame();
+  playTension();
+}
+
+function buildGameQuestions() {
+  const selectedMode = modes.find(mode => mode.value === state.mode) || modes[0];
+  const result = [];
+  for (let difficulty = 1; difficulty <= 4; difficulty++) {
+    let pool = questions.filter(question => question.difficulty === difficulty);
+    if (selectedMode.value !== "ALL") {
+      const filtered = pool.filter(question => selectedMode.testament === "AMBOS" || question.testament === "AMBOS" || question.testament === selectedMode.testament);
+      if (selectedMode.books) {
+        const byBook = filtered.filter(question => selectedMode.books.includes(question.book));
+        if (byBook.length > 0) pool = byBook;
+        else pool = filtered;
+      } else {
+        pool = filtered;
+      }
+    }
+    if (pool.length === 0) pool = questions.filter(question => question.difficulty === difficulty);
+    result.push(...samplePool(pool, difficulty === 4 ? 1 : 5));
+  }
+  return result;
+}
+
+function samplePool(pool, count) {
+  const copy = [...pool];
+  const chosen = [];
+  while (copy.length && chosen.length < count) {
+    const index = Math.floor(Math.random() * copy.length);
+    chosen.push(copy.splice(index,1)[0]);
+  }
+  if (chosen.length < count) {
+    const fallback = questions.filter(question => !chosen.includes(question));
+    while (chosen.length < count && fallback.length) chosen.push(fallback.shift());
+  }
+  return chosen;
+}
+
+function currentQuestionValues() {
+  return {
+    correct: prizes[state.level],
+    stop: state.level === 0 ? 0 : prizes[state.level - 1],
+    wrong: state.level === 15 ? 0 : Math.floor(state.score / 2)
+  };
+}
+
+function renderGame() {
+  state.confirmed = false;
+  state.helpExpressionActive = false;
+  state.confirmationExpressionActive = false;
+  state.hintOpen = false;
+  const question = state.questions[state.level];
+  const levelNumber = state.level + 1;
+  const values = currentQuestionValues();
+  app.innerHTML = `
+    <main class="quiz-app">
+      <header class="quiz-topbar">
+        <button class="quiz-brand" id="quitGame"><span>▣</span> MEU FAROL</button>
+        <button class="quiz-back" id="quizBack">← Início</button>
+        <strong class="quiz-question-count">Pergunta ${levelNumber} de 16</strong>
+        <div class="quiz-talent">
+          <strong>♛ ${state.score.toLocaleString("pt-BR")} talentos</strong>
+          <div class="quiz-talent-values">
+            <span>Acertar <b>${values.correct.toLocaleString("pt-BR")}</b></span>
+            <span>Parar <b>${values.stop.toLocaleString("pt-BR")}</b></span>
+            <span>Errar <b>${values.wrong.toLocaleString("pt-BR")}</b></span>
+          </div>
+        </div>
+        <button class="quiz-sound" id="quizSound" aria-label="Som">${state.sound ? "♪" : "×"}</button>
+      </header>
+      <section class="quiz-stage">
+        <div class="quiz-main-grid">
+          <article class="question-card">
+            <div class="question-category">NÍVEL ${question.difficulty}: ${questionLevelNames[question.difficulty - 1]}</div>
+            <h1>${escapeHtml(question.text)}</h1>
+            <div class="options">
+              ${question.options.map((option,index) => {
+                const letter = ["A","B","C","D"][index];
+                return `<button class="option" data-letter="${letter}">
+                  <span class="option-letter">${letter}</span>
+                  <span class="option-text">${escapeHtml(option)}</span>
+                </button>`;
+              }).join("")}
+            </div>
+          </article>
+          <aside class="quiz-side-panel">
+            <div class="quiz-character-area">
+              <div class="quiz-side-character" aria-label="Seu personagem">
+                ${avatarMarkup("neutral", true)}
+              </div>
+            </div>
+            <div class="quiz-lifeline-area">
+              <div class="lifelines" aria-label="Ajudas">
+                ${state.lifelines.skips.map((available, index) => `<button class="lifeline" data-skip="${index}" ${!available || state.level === 15 ? "disabled" : ""}><span>»</span><small>Pular ${index + 1}</small></button>`).join("")}
+                <button class="lifeline" id="hintLifeline" ${!state.lifelines.hint || state.level === 15 ? "disabled" : ""}><span>⌛</span><small>Dica</small></button>
+                <button class="lifeline" id="eliminateLifeline" ${!state.lifelines.eliminate ? "disabled" : ""}><span>◉</span><small>Eliminar</small></button>
+                <div class="question-timer hidden" id="questionTimer" role="timer" aria-label="Cronômetro" aria-hidden="true"><span>30</span><small>Tempo</small></div>
+              </div>
+              <div class="quiz-character-feedback" id="characterFeedback" role="status"></div>
+            </div>
+            <div class="decision">
+              <button class="stop-button" id="stopGame">Parar</button>
+              <button class="confirm-button" id="confirmAnswer" disabled>Confirmar</button>
+            </div>
+          </aside>
+        </div>
+      </section>
+    </main>
+  `;
+  bindGameEvents();
+  startQuestionTimer();
+  playTension();
+}
+
+function clearQuestionTimer() {
+  if (state.timerId !== null) clearTimeout(state.timerId);
+  state.timerId = null;
+  state.timerCallback = null;
+  state.timerTickAt = null;
+}
+
+function scheduleQuestionTick(callback, delay = 1000) {
+  state.timerCallback = callback;
+  state.timerTickAt = performance.now() + delay;
+  state.timerId = setTimeout(() => {
+    state.timerId = null;
+    state.timerCallback = null;
+    state.timerTickAt = null;
+    callback();
+  }, delay);
+}
+
+function pauseQuestionTimer() {
+  if (state.timerId === null) return null;
+  const paused = {
+    callback: state.timerCallback,
+    remaining: Math.max(0, state.timerTickAt - performance.now())
+  };
+  clearQuestionTimer();
+  return paused;
+}
+
+function playTick() {
+  if (!state.sound) return;
+  const context = getAudioContext();
+  if (!context) return;
+  tone(920, 0.055, "square", 0.018);
+}
+
+function updateQuestionExpression() {
+  const avatar = document.querySelector(".quiz-side-character .svg-avatar");
+  const emotion = state.helpExpressionActive || state.confirmationExpressionActive || state.secondsLeft < 10 ? "worried" : "neutral";
+  if (avatar && avatar.dataset.emotion !== emotion) avatar.outerHTML = avatarMarkup(emotion, true);
+}
+
+function updateQuestionTimer(timer) {
+  const urgent = state.secondsLeft < 10;
+  timer.className = `question-timer ${urgent ? "urgent" : "running"}`;
+  timer.removeAttribute("aria-hidden");
+  timer.innerHTML = `<span>${state.secondsLeft}</span><small>Tempo</small>`;
+}
+
+function resumeQuestionTimer() {
+  clearQuestionTimer();
+  const timer = document.querySelector("#questionTimer");
+  if (!timer || state.confirmed) return;
+  updateQuestionTimer(timer);
+  updateQuestionExpression();
+  const tick = () => {
+    if (state.confirmed) return;
+    state.secondsLeft -= 1;
+    updateQuestionTimer(timer);
+    updateQuestionExpression();
+    playTick();
+    if (state.secondsLeft <= 0) {
+      clearQuestionTimer();
+      closeHint();
+      closeModal();
+      state.selected = null;
+      state.confirmed = true;
+      state.helpExpressionActive = false;
+      state.profile.emotion = "sad";
+      state.score = currentQuestionValues().wrong;
+      const sideCharacter = document.querySelector(".quiz-side-character");
+      if (sideCharacter) {
+        sideCharacter.innerHTML = avatarMarkup("sad", true);
+      }
+      const feedback = document.querySelector("#characterFeedback");
+      if (feedback) {
+        feedback.className = "quiz-character-feedback wrong";
+        feedback.innerHTML = "<strong>Tempo esgotado</strong><span>Resposta errada.</span>";
+      }
+      document.querySelectorAll(".option").forEach(option => option.disabled = true);
+      playWrong();
+      setTimeout(() => endGame("WRONG"), 1800);
+    } else {
+      scheduleQuestionTick(tick);
+    }
+  };
+  scheduleQuestionTick(tick);
+}
+
+function startQuestionTimer() {
+  clearQuestionTimer();
+  state.secondsLeft = 30;
+  let wait = 5;
+  const timer = document.querySelector("#questionTimer");
+  if (!timer) return;
+  timer.className = "question-timer hidden";
+  timer.setAttribute("aria-hidden", "true");
+  timer.innerHTML = "<span>30</span><small>Tempo</small>";
+
+  const countdownTick = () => {
+    if (state.confirmed) return;
+    state.secondsLeft -= 1;
+    updateQuestionTimer(timer);
+    updateQuestionExpression();
+    playTick();
+    if (state.secondsLeft <= 0) {
+      clearQuestionTimer();
+      closeHint();
+      closeModal();
+      state.selected = null;
+      state.confirmed = true;
+      state.helpExpressionActive = false;
+      state.profile.emotion = "sad";
+      state.score = currentQuestionValues().wrong;
+      document.querySelector(".quiz-side-character").innerHTML = avatarMarkup("sad", true);
+      document.querySelectorAll(".option").forEach(option => option.disabled = true);
+      const reference = document.querySelector(".reference");
+      if (!reference) {
+        const el = document.createElement("div");
+        el.className = "reference";
+        el.innerHTML = "<strong>Tempo esgotado</strong> — Nenhuma alternativa foi selecionada.";
+        document.querySelector(".question-card")?.appendChild(el);
+      }
+      playWrong();
+      setTimeout(() => endGame("WRONG"), 1800);
+    } else {
+      scheduleQuestionTick(countdownTick);
+    }
+  };
+  const waitTick = () => {
+    wait -= 1;
+    if (wait > 0) {
+      scheduleQuestionTick(waitTick);
+      return;
+    }
+    updateQuestionTimer(timer);
+    scheduleQuestionTick(countdownTick);
+  };
+  scheduleQuestionTick(waitTick);
+}
+
+function bindGameEvents() {
+  document.querySelector(".quiz-app").addEventListener("click", event => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    if (state.hintOpen && button.id !== "closeHint") closeHint();
+    if (state.confirmationExpressionActive && !button.closest(".answer-confirmation")) closeModal();
+  }, true);
+  document.querySelectorAll(".option").forEach(option => {
+    option.addEventListener("click", () => {
+      if (state.confirmed || option.classList.contains("eliminated")) return;
+      document.querySelectorAll(".option").forEach(item => item.classList.remove("selected"));
+      option.classList.add("selected");
+      state.selected = option.dataset.letter;
+      document.querySelector("#confirmAnswer").disabled = false;
+      playClick();
+    });
+  });
+  document.querySelector("#confirmAnswer").addEventListener("click", openConfirmation);
+  document.querySelector("#stopGame").addEventListener("click", openStopConfirmation);
+  document.querySelector("#quitGame").addEventListener("click", openQuitConfirmation);
+  document.querySelector("#quizBack").addEventListener("click", openQuitConfirmation);
+  document.querySelector("#eliminateLifeline").addEventListener("click", useEliminate);
+  document.querySelector("#hintLifeline").addEventListener("click", useHint);
+  document.querySelectorAll("[data-skip]").forEach(button => {
+    button.addEventListener("click", () => useSkip(Number(button.dataset.skip)));
+  });
+  document.querySelector("#quizSound")?.addEventListener("click", toggleSound);
+}
+
+function openConfirmation() {
+  if (!state.selected || state.confirmed) return;
+  const confirmation = document.createElement("div");
+  confirmation.className = "answer-confirmation";
+  confirmation.setAttribute("role", "group");
+  confirmation.setAttribute("aria-label", "Confirmação de resposta");
+  confirmation.innerHTML = `
+    <strong>Você tem certeza?</strong>
+    <span>Alternativa: <b>${state.selected}</b></span>
+    <div class="answer-confirmation-actions">
+      <button type="button" class="modal-secondary" id="cancelConfirm">Não</button>
+      <button type="button" class="modal-primary" id="answerNow">Sim</button>
+    </div>
+  `;
+  document.querySelector(".quiz-side-panel .lifelines").appendChild(confirmation);
+  state.confirmationExpressionActive = true;
+  updateQuestionExpression();
+  document.querySelector("#cancelConfirm").addEventListener("click", () => {
+    closeModal();
+  });
+  document.querySelector("#answerNow").addEventListener("click", () => {
+    closeModal();
+    answerQuestion();
+  });
+}
+
+function answerQuestion() {
+  clearQuestionTimer();
+  closeHint();
+  const question = state.questions[state.level];
+  state.confirmed = true;
+  document.querySelectorAll(".lifeline").forEach(button => { button.disabled = true; });
+  const correct = state.selected === question.correct;
+  state.profile.emotion = correct ? "happy" : "sad";
+  const sideCharacter = document.querySelector(".quiz-side-character");
+  if (sideCharacter) {
+    sideCharacter.innerHTML = avatarMarkup(state.profile.emotion, true);
+  }
+  document.querySelectorAll(".option").forEach(option => {
+    option.disabled = true;
+    if (option.dataset.letter === question.correct) option.classList.add("correct");
+    if (option.dataset.letter === state.selected && !correct) option.classList.add("wrong");
+  });
+  const feedback = document.querySelector("#characterFeedback");
+  if (feedback) {
+    feedback.className = `quiz-character-feedback ${correct ? "correct" : "wrong"}`;
+    feedback.innerHTML = `<strong>${correct ? "Resposta correta" : "Resposta incorreta"}</strong><span>${escapeHtml(question.reference)} — ${escapeHtml(question.explanation)}</span>`;
+    feedback.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+  correct ? playCorrect() : playWrong();
+  setTimeout(() => {
+    if (!correct) {
+      state.score = currentQuestionValues().wrong;
+      endGame("WRONG");
+    } else {
+      const levelReward = prizes[state.level] - (prizes[state.level - 1] || 0);
+      state.score = currentQuestionValues().correct;
+      state.wallet = Math.round((state.wallet + levelReward) * 100) / 100;
+      localStorage.setItem("biblia_wallet", state.wallet);
+      state.level += 1;
+      if (state.level >= 16) endGame("WIN");
+      else {
+        state.selected = null;
+        renderGame();
+      }
+    }
+  }, 2500);
+}
+
+function openStopConfirmation() {
+  clearQuestionTimer();
+  const guaranteed = currentQuestionValues().stop;
+  showModal(`
+    <h2>Deseja parar?</h2>
+    <p>Você levará <strong>${guaranteed.toLocaleString("pt-BR")} talentos</strong> garantidos.</p>
+    <div class="modal-actions">
+      <button class="modal-secondary" id="cancelStop">Continuar</button>
+      <button class="modal-primary" id="stopNow">Parar agora</button>
+    </div>
+  `);
+  document.querySelector("#cancelStop").addEventListener("click", () => {
+    closeModal();
+    resumeQuestionTimer();
+  });
+  document.querySelector("#stopNow").addEventListener("click", () => {
+    closeModal();
+    state.score = guaranteed;
+    endGame("STOP");
+  });
+}
+
+function openQuitConfirmation() {
+  clearQuestionTimer();
+  showModal(`
+    <h2>Voltar ao início?</h2>
+    <p>Seu progresso desta partida será perdido.</p>
+    <div class="modal-actions">
+      <button class="modal-secondary" id="cancelQuit">Continuar jogando</button>
+      <button class="modal-primary" id="quitToLobby">Voltar ao início</button>
+    </div>
+  `);
+  document.querySelector("#cancelQuit").addEventListener("click", () => {
+    closeModal();
+    resumeQuestionTimer();
+  });
+  document.querySelector("#quitToLobby").addEventListener("click", () => {
+    closeModal();
+    state.screen = "lobby";
+    state.level = 0;
+    state.score = 0;
+    state.selected = null;
+    renderLobby();
+  });
+}
+
+function useEliminate() {
+  if (state.confirmed || !state.lifelines.eliminate) return;
+  const question = state.questions[state.level];
+  const timer = document.querySelector("#questionTimer");
+  const weights = eliminationWeights[question.difficulty - 1];
+  let draw = Math.random() * weights.reduce((sum, weight) => sum + weight, 0);
+  const eliminations = weights.findIndex(weight => {
+    draw -= weight;
+    return draw < 0;
+  });
+  state.lifelines.eliminate = false;
+  document.querySelector("#eliminateLifeline").disabled = true;
+  const pausedTimer = pauseQuestionTimer();
+  state.helpExpressionActive = true;
+  updateQuestionExpression();
+  showModal(`
+    <h2>Eliminar alternativas</h2>
+    <div class="roulette" aria-hidden="true">
+      <div class="roulette-wheel spinning" style="--roulette-rotation:${720 - eliminations * 90}deg">
+        ${[0, 1, 2, 3].map(number => `<span class="roulette-number" data-roulette-number="${number}">${number}</span>`).join("")}
+      </div>
+    </div>
+    <p id="rouletteResult" role="status">A roleta está girando...</p>
+  `);
+  const result = document.querySelector("#rouletteResult");
+  const sameQuestion = () => !state.confirmed && state.questions[state.level] === question && document.querySelector("#questionTimer") === timer;
+  const resumeAfterElimination = () => {
+    state.helpExpressionActive = false;
+    updateQuestionExpression();
+    if (pausedTimer) scheduleQuestionTick(pausedTimer.callback, pausedTimer.remaining);
+  };
+  setTimeout(() => {
+    if (!sameQuestion()) return;
+    if (!result.isConnected) {
+      resumeAfterElimination();
+      return;
+    }
+    document.querySelector(`[data-roulette-number="${eliminations}"]`).classList.add("chosen");
+    result.textContent = eliminations === 0
+      ? "Nenhuma alternativa será eliminada."
+      : `${eliminations} ${eliminations === 1 ? "alternativa será eliminada" : "alternativas serão eliminadas"}.`;
+    setTimeout(() => {
+      if (!sameQuestion()) return;
+      if (!result.isConnected) {
+        resumeAfterElimination();
+        return;
+      }
+      closeModal();
+      if (eliminations === 0) {
+        resumeAfterElimination();
+        return;
+      }
+      const quiz = document.querySelector(".quiz-app");
+      quiz.inert = true;
+      const wrong = ["A","B","C","D"].filter(letter => letter !== question.correct);
+      for (let i = wrong.length - 1; i > 0; i--) {
+        const index = Math.floor(Math.random() * (i + 1));
+        [wrong[i], wrong[index]] = [wrong[index], wrong[i]];
+      }
+      const removedOptions = wrong.slice(0, eliminations).map(letter => {
+        const option = document.querySelector(`.option[data-letter="${letter}"]`);
+        option.classList.add("eliminating");
+        option.disabled = true;
+        if (state.selected === letter) {
+          option.classList.remove("selected");
+          state.selected = null;
+          document.querySelector("#confirmAnswer").disabled = true;
+        }
+        return option;
+      });
+      setTimeout(() => {
+        quiz.inert = false;
+        if (!sameQuestion()) return;
+        removedOptions.forEach(option => {
+          option.classList.remove("eliminating");
+          option.classList.add("eliminated");
+        });
+        resumeAfterElimination();
+      }, 650);
+    }, 1200);
+  }, 1800);
+}
+
+function closeHint() {
+  if (!state.hintOpen) return;
+  state.hintOpen = false;
+  state.helpExpressionActive = false;
+  const feedback = document.querySelector("#characterFeedback");
+  feedback.className = "quiz-character-feedback";
+  feedback.innerHTML = "";
+  document.querySelector(".quiz-lifeline-area").classList.remove("hint-open");
+  updateQuestionExpression();
+}
+
+function useHint() {
+  if (state.confirmed || !state.lifelines.hint || state.level === 15) return;
+  const question = state.questions[state.level];
+  const section = modes.find(mode => mode.books?.includes(question.book));
+  if (!section?.hintCharacter) {
+    showModal(`
+      <h2>Dica indisponível</h2>
+      <p>Não foi encontrada uma seção bíblica para o livro desta pergunta.</p>
+      <div class="modal-actions"><button class="modal-primary" id="closeHintError">Continuar</button></div>
+    `);
+    document.querySelector("#closeHintError").addEventListener("click", closeModal);
+    return;
+  }
+  const otherSections = modes.filter(mode => mode.hintCharacter && mode !== section);
+  const otherSection = otherSections[Math.floor(Math.random() * otherSections.length)];
+  const wrongOptions = ["A","B","C","D"].filter(letter => letter !== question.correct);
+  const availableWrong = wrongOptions.filter(letter => !document.querySelector(`.option[data-letter="${letter}"]`).disabled);
+  const choices = availableWrong.length ? availableWrong : wrongOptions;
+  const wrongAnswer = choices[Math.floor(Math.random() * choices.length)];
+  const characters = [
+    { ...section.hintCharacter, answer:question.correct },
+    { ...otherSection.hintCharacter, answer:wrongAnswer }
+  ];
+  if (Math.random() < .5) characters.reverse();
+  state.lifelines.hint = false;
+  document.querySelector("#hintLifeline").disabled = true;
+  state.hintOpen = true;
+  state.helpExpressionActive = true;
+  updateQuestionExpression();
+  const feedback = document.querySelector("#characterFeedback");
+  feedback.className = "quiz-character-feedback hint";
+  document.querySelector(".quiz-lifeline-area").classList.add("hint-open");
+  feedback.innerHTML = `
+    <div class="hint-characters">
+      ${characters.map(character => `
+        <div class="hint-character" data-answer="${character.answer}">
+          <span class="hint-character-answer">Opção: <b>${character.answer}</b></span>
+          <div class="hint-character-avatar" aria-hidden="true">${avatarMarkup("neutral", true, hintSampleProfile)}</div>
+          <strong>${escapeHtml(character.name)}</strong>
+        </div>`).join("")}
+    </div>
+    <button class="hint-close" id="closeHint" type="button">Conclui</button>
+  `;
+  document.querySelector("#closeHint").addEventListener("click", closeHint);
+}
+
+function useSkip(index) {
+  if (state.confirmed || !state.lifelines.skips[index] || state.level === 15) return;
+  let replacement;
+  if (state.trophyEligible) {
+    const mode = modes.find(item => item.value === state.gameMode);
+    const difficulty = state.questions[state.level].difficulty;
+    const pool = questions.filter(question => question.difficulty === difficulty && questionMatchesMode(question, mode) && !state.usedIds.has(question.id));
+    if (!pool.length) {
+      showModal('<h2>Não é possível pular</h2><p>Não há outra pergunta inédita desta seção e nível disponível.</p><div class="modal-actions"><button class="modal-primary" id="closeSkipError">Continuar</button></div>');
+      document.querySelector("#closeSkipError").addEventListener("click", closeModal);
+      return;
+    }
+    replacement = pool[Math.floor(Math.random() * pool.length)];
+    state.usedIds.add(replacement.id);
+  } else {
+    const difficulty = state.questions[state.level].difficulty;
+    let pool = questions.filter(question => question.difficulty === difficulty && !state.usedIds.has(question.id));
+    if (!pool.length) pool = questions.filter(question => question.difficulty === difficulty);
+    replacement = pool[Math.floor(Math.random()*pool.length)];
+    state.usedIds.add(replacement.id);
+  }
+  state.lifelines.skips[index] = false;
+  state.selected = null;
+  state.questions[state.level] = shuffleQuestionOptions(replacement);
+  renderGame();
+  playClick();
+}
+
+function endGame(reason) {
+  clearQuestionTimer();
+  const ranking = getPlayerAttempts();
+  const finalScore = state.score;
+  const mode = modes.find(item => item.value === state.gameMode);
+  const expectedLevels = questionLevelCounts.flatMap((count, index) => Array(count).fill(index + 1));
+  const trophyWon = reason === "WIN" && state.level === 16 && state.trophyEligible && mode &&
+    state.questions.length === 16 && new Set(state.questions.map(question => question.id)).size === 16 &&
+    state.questions.every((question, index) => question.difficulty === expectedLevels[index] && questionMatchesMode(question, mode));
+  const victories = trophyWon ? awardSectionVictory(state.gameMode) : null;
+  localStorage.setItem("biblia_wallet", state.wallet);
+  ranking.push({
+    name: state.playerName,
+    score: finalScore,
+    questions: state.level,
+    modeName: mode?.name,
+    practice: !state.trophyEligible,
+    reason,
+    date: new Date().toISOString()
+  });
+  ranking.sort((a,b) => new Date(b.date) - new Date(a.date));
+  localStorage.setItem(getPlayerAttemptKey(), JSON.stringify(ranking));
+  const resultText = reason === "WIN"
+    ? ["Você venceu!", "Uma vitória digna dos maiores mestres da Palavra."]
+    : reason === "STOP"
+      ? ["Você decidiu parar.", "Uma escolha segura pode ser também uma grande vitória."]
+      : ["Você encontrou o fim.", "Continue estudando e volte para conquistar mais talentos."];
+  const resultRows = ranking.slice(0,7).map((entry,index) => `
+    <div class="result-row ${index === 0 ? "highlight" : ""}">
+      <span>${index + 1}</span>
+      <span class="result-avatar attempt-icon">${entry.reason === "WIN" ? "✓" : entry.reason === "STOP" ? "■" : "×"}</span>
+      <strong>${formatAttemptDate(entry.date)}</strong>
+      <small>${entry.questions || 0}/16 perguntas</small>
+      <b>${entry.score.toLocaleString("pt-BR")} <i>♛</i></b>
+    </div>`).join("");
+  app.innerHTML = `
+    <main class="result-app">
+      <section class="result-summary">
+        <div class="result-player">
+          <span class="result-avatar large" aria-label="Seu personagem">${avatarMarkup("neutral", true)}</span>
+          <div><strong>${escapeHtml(state.playerName)}</strong><small>${reason === "WIN" ? "1º lugar" : `${state.level} lugar possível`}</small></div>
+        </div>
+        <div class="result-score">${finalScore.toLocaleString("pt-BR")} <small>pontos</small></div>
+        <button class="share-button">f <span>Compartilhar resultado</span></button>
+      </section>
+      <section class="result-table">
+        <header><strong>Resultado</strong></header>
+        ${trophyWon ? `<p class="trophy-won">🏆 ${escapeHtml(mode.name)}: ${victories} ${victories === 1 ? "vitória conquistada" : "vitórias conquistadas"}!</p>` : ""}
+        <div class="result-table-head"><span>Posição</span><span>Jogador</span><span>Progresso</span><span>Pontuação</span></div>
+        ${resultRows}
+        <div class="result-actions">
+          <button class="modal-secondary" id="playAgain">Jogar novamente</button>
+          <button class="modal-primary" id="resultHome">Voltar ao início</button>
+        </div>
+      </section>
+    </main>
+  `;
+  document.querySelector("#resultHome").addEventListener("click", () => {
+    state.screen = "lobby";
+    renderLobby();
+  });
+  document.querySelector("#playAgain").addEventListener("click", () => {
+    state.screen = "lobby";
+    state.level = 0;
+    state.score = 0;
+    state.selected = null;
+    state.confirmed = false;
+    renderModeSelection();
+  });
+}
+
+function showModal(content) {
+  const existing = document.querySelector(".modal-backdrop");
+  if (existing) existing.remove();
+  const backdrop = document.createElement("div");
+  backdrop.className = "modal-backdrop";
+  backdrop.innerHTML = `<div class="modal">${content}</div>`;
+  document.body.appendChild(backdrop);
+}
+function closeModal() {
+  document.querySelector(".modal-backdrop")?.remove();
+  document.querySelector(".answer-confirmation")?.remove();
+  if (state.confirmationExpressionActive) {
+    state.confirmationExpressionActive = false;
+    if (!state.confirmed) updateQuestionExpression();
+  }
+}
+
+function openShop(tab = "character") {
+  const characterProducts = [
+    { id:"hoodie-blue", name:"Moletom Azul", category:"outfits", price:30, icon:"◈" },
+    { id:"glasses", name:"Óculos dourados", category:"glasses", price:30, icon:"◎" },
+    { id:"hat-gold", name:"Boné dourado", category:"hats", price:35, icon:"◆" },
+    { id:"cape", name:"Capa bíblica", category:"accessories", price:40, icon:"♜" },
+    { id:"hair-lilac", name:"Cabelo lilás", category:"hair", price:35, icon:"♢" },
+    { id:"skin-dark", name:"Tom especial", category:"skins", price:30, icon:"●" }
+  ];
+  const data = getLibraryData();
+  const products = tab === "books"
+    ? bibleBooks.map(book => ({ ...book, category:"books", icon:"▤" }))
+    : tab === "paintings"
+      ? paintings.map(painting => ({ ...painting, category:"paintings" }))
+      : characterProducts;
+  const ownedProduct = product => product.category === "books" || product.category === "paintings"
+    ? data[product.category].includes(product.id)
+    : (state.inventory[product.category] || []).includes(product.id);
+  showModal(`
+    <div class="shop-modal">
+      <div class="shop-heading">
+        <div><span>Loja Meu Farol</span><h2>Loja de talentos</h2></div>
+        <div class="shop-heading-actions">
+          <strong class="shop-wallet">♛ ${formatTalents(state.wallet)}</strong>
+          <button class="shop-customize" id="shopCustomize">Personalizar</button>
+          <button class="shop-close" id="shopClose" aria-label="Sair da loja">×</button>
+        </div>
+      </div>
+      <div class="shop-tabs" aria-label="Categorias da loja">
+        ${[["character","Personagem"],["books","Livros"],["paintings","Quadros"]].map(([value,label]) => `<button class="${tab === value ? "active" : ""}" data-shop-tab="${value}">${label}</button>`).join("")}
+      </div>
+      <div class="shop-grid">
+        ${products.map(product=>{
+          const owned = ownedProduct(product);
+          const canAfford = state.wallet >= product.price;
+          const unavailable = tab === "character" || tab === "paintings";
+          const locked = product.category === "books" && !bookSectionUnlocked(product);
+          return `<article class="shop-product">
+            <span class="shop-icon">${product.icon}</span>
+            <strong>${escapeHtml(product.name)}</strong>
+            ${product.chapters ? `<small>${product.chapters} capítulos</small>` : ""}
+            ${locked ? `<small>Desbloqueie ${escapeHtml(product.section)}</small>` : ""}
+            <button class="shop-buy ${owned ? "owned" : !canAfford && !unavailable && !locked ? "insufficient" : ""}" data-product="${product.id}" ${owned || unavailable || locked ? "disabled" : ""}>${owned ? (locked ? "Adquirido · seção bloqueada" : tab === "character" ? "Adquirido · modelo anterior" : "Adquirido") : locked ? `♛ ${formatTalents(product.price)} · Seção bloqueada` : unavailable ? (tab === "paintings" ? "Indisponível no novo cenário" : `♛ ${formatTalents(product.price)} · Indisponível para o novo modelo`) : !canAfford ? `♛ ${formatTalents(product.price)} · saldo insuficiente` : `♛ ${formatTalents(product.price)}`}</button>
+            <p class="insufficient-balance" role="alert" hidden></p>
+          </article>`;
+        }).join("")}
+      </div>
+    </div>
+  `);
+  document.querySelector(".shop-modal").parentElement.classList.add("shop-dialog");
+  document.querySelector("#shopClose")?.addEventListener("click", () => {
+    closeModal();
+    if (state.screen === "library") renderLibrary();
+    else renderLobby();
+  });
+  document.querySelector("#shopCustomize")?.addEventListener("click", () => {
+    closeModal();
+    openCharacterCustomizer("edit");
+  });
+  document.querySelectorAll("[data-shop-tab]").forEach(button => button.addEventListener("click", () => openShop(button.dataset.shopTab)));
+  document.querySelectorAll(".shop-buy").forEach(button => button.addEventListener("click", () => {
+    const product = products.find(item => item.id === button.dataset.product);
+    if (!product || tab === "character" || tab === "paintings" || ownedProduct(product)) {
+      openShop(tab);
+      return;
+    }
+    if (product.category === "books" && !bookSectionUnlocked(product)) {
+      const message = button.closest(".shop-product").querySelector(".insufficient-balance");
+      message.textContent = `Desbloqueie ${product.section} para comprar este livro.`;
+      message.hidden = false;
+      return;
+    }
+    if (state.wallet < product.price) {
+      showInsufficientBalance(button.closest(".shop-product").querySelector(".insufficient-balance"));
+      return;
+    }
+    state.wallet = Math.round((state.wallet - product.price) * 100) / 100;
+    if (product.category === "books" || product.category === "paintings") {
+      data[product.category].push(product.id);
+      saveLibraryData(data);
+    } else {
+      state.inventory[product.category] = state.inventory[product.category] || [];
+      state.inventory[product.category].push(product.id);
+      if (product.id === "hoodie-blue") state.profile.outfit = "azul";
+      if (product.id === "hair-lilac") state.profile.hairColor = "#9B72B3";
+      if (product.id === "skin-dark") state.profile.skin = "#59382D";
+      state.profile.accessory = product.id;
+      localStorage.setItem("biblia_inventory", JSON.stringify(state.inventory));
+      localStorage.setItem("biblia_profile", JSON.stringify(state.profile));
+    }
+    localStorage.setItem("biblia_wallet", state.wallet);
+    openShop(tab);
+  }));
+}
+
+function getPlayerAttemptKey() {
+  const email = state.account?.email || state.playerName || "guest";
+  return `biblia_attempts_${encodeURIComponent(email.toLowerCase())}`;
+}
+
+function getPlayerAttempts() {
+  try { return JSON.parse(localStorage.getItem(getPlayerAttemptKey()) || "[]"); }
+  catch { return []; }
+}
+
+function formatAttemptDate(dateValue) {
+  if (!dateValue) return "Data não registrada";
+  const date = new Date(dateValue);
+  if (Number.isNaN(date.getTime())) return "Data não registrada";
+  return date.toLocaleString("pt-BR", {
+    day:"2-digit",
+    month:"2-digit",
+    year:"numeric",
+    hour:"2-digit",
+    minute:"2-digit"
+  });
+}
+function toggleSound() {
+  state.sound = !state.sound;
+  localStorage.setItem("biblia_sound", state.sound ? "on" : "off");
+  const lobbyButton = document.querySelector("#soundToggle");
+  if (lobbyButton) lobbyButton.textContent = state.sound ? "Som ligado" : "Som desligado";
+  const quizButton = document.querySelector("#quizSound");
+  if (quizButton) quizButton.textContent = state.sound ? "♪" : "×";
+  if (state.sound) playOpening();
+}
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, character => ({
+    "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+  }[character]));
+}
+
+function getAudioContext() {
+  if (!state.sound) return null;
+  if (!state.audioContext) state.audioContext = new (window.AudioContext || window.webkitAudioContext)();
+  return state.audioContext;
+}
+function tone(frequency, duration, type="sine", volume=.05, delay=0) {
+  const context = getAudioContext();
+  if (!context) return;
+  const oscillator = context.createOscillator();
+  const gain = context.createGain();
+  oscillator.type = type;
+  oscillator.frequency.value = frequency;
+  gain.gain.setValueAtTime(volume, context.currentTime + delay);
+  gain.gain.exponentialRampToValueAtTime(.001, context.currentTime + delay + duration);
+  oscillator.connect(gain).connect(context.destination);
+  oscillator.start(context.currentTime + delay);
+  oscillator.stop(context.currentTime + delay + duration);
+}
+function playClick() { tone(420,.08,"square",.025); }
+function playOpening() { if (state.sound) { tone(220,.18,"sine",.04,0); tone(330,.18,"sine",.04,.16); tone(440,.28,"triangle",.04,.32); } }
+function playTension() { if (state.sound) { tone(140,.12,"triangle",.018,0); tone(210,.12,"triangle",.018,.12); } }
+function playCorrect() { tone(440,.18,"triangle",.055,0); tone(554,.18,"triangle",.055,.16); tone(659,.35,"triangle",.055,.32); }
+function playWrong() { tone(180,.24,"sawtooth",.055,0); tone(120,.40,"sawtooth",.055,.22); }
+
+document.addEventListener("DOMContentLoaded", () => {
+  if (!localStorage.getItem("biblia_account")) {
+    localStorage.setItem("biblia_account", JSON.stringify(defaultAccount));
+    localStorage.setItem("biblia_player", defaultAccount.name);
+    saveRegisteredUsername(defaultAccount.username, defaultAccount.email);
+  }
+  if (state.loggedIn) renderLobby();
+  else renderAccountScreen("login");
+}, { once:true });

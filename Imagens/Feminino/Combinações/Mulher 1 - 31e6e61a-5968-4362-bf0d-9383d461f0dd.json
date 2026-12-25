@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "combination": {
+    "id": "31e6e61a-5968-4362-bf0d-9383d461f0dd",
+    "name": "Mulher 1",
+    "selections": {
+      "base": {
+        "builtin": true,
+        "id": null,
+        "name": "Base-Feminina.svg",
+        "hidden": false
+      },
+      "skin": null,
+      "clothes": null,
+      "shirt": {
+        "builtin": false,
+        "id": "pasta:shirt:Camisa-Mulher-1.svg",
+        "name": "Camisa-Mulher-1.svg",
+        "hidden": false
+      },
+      "pants": {
+        "builtin": false,
+        "id": "pasta:pants:Calça-Mulher-1.svg",
+        "name": "Calça-Mulher-1.svg",
+        "hidden": false
+      },
+      "shoes": {
+        "builtin": false,
+        "id": "pasta:shoes:Sapato-Mulher-1.svg",
+        "name": "Sapato-Mulher-1.svg",
+        "hidden": false
+      },
+      "face": {
+        "builtin": false,
+        "id": "pasta:face:Expressão-Mulher-Feliz-1.svg",
+        "name": "Expressão-Mulher-Feliz-1.svg",
+        "hidden": false
+      },
+      "nose": null,
+      "mouth": null,
+      "hair-front": {
+        "builtin": false,
+        "id": "pasta:hair-front:Cabelo-Mulher-Frente-1.svg",
+        "name": "Cabelo-Mulher-Frente-1.svg",
+        "hidden": false
+      },
+      "hair-back": {
+        "builtin": false,
+        "id": "pasta:hair-back:Cabelo-Mulher-Atrás1.svg",
+        "name": "Cabelo-Mulher-Atrás1.svg",
+        "hidden": false
+      },
+      "accessories": null
+    }
+  },
+  "original": {
+    "id": "31e6e61a-5968-4362-bf0d-9383d461f0dd",
+    "name": "Mulher 1",
+    "selections": {
+      "base": {
+        "builtin": true,
+        "id": null,
+        "name": "Base-Feminina.svg",
+        "hidden": false
+      },
+      "skin": null,
+      "clothes": null,
+      "shirt": {
+        "builtin": false,
+        "id": "pasta:shirt:Camisa-Mulher-1.svg",
+        "name": "Camisa-Mulher-1.svg",
+        "hidden": false
+      },
+      "pants": {
+        "builtin": false,
+        "id": "pasta:pants:Calça-Mulher-1.svg",
+        "name": "Calça-Mulher-1.svg",
+        "hidden": false
+      },
+      "shoes": {
+        "builtin": false,
+        "id": "pasta:shoes:Sapato-Mulher-1.svg",
+        "name": "Sapato-Mulher-1.svg",
+        "hidden": false
+      },
+      "face": {
+        "builtin": false,
+        "id": "pasta:face:Expressão-Mulher-Feliz-1.svg",
+        "name": "Expressão-Mulher-Feliz-1.svg",
+        "hidden": false
+      },
+      "nose": null,
+      "mouth": null,
+      "hair-front": {
+        "builtin": false,
+        "id": "pasta:hair-front:Cabelo-Mulher-Frente-1.svg",
+        "name": "Cabelo-Mulher-Frente-1.svg",
+        "hidden": false
+      },
+      "hair-back": {
+        "builtin": false,
+        "id": "pasta:hair-back:Cabelo-Mulher-Atrás1.svg",
+        "name": "Cabelo-Mulher-Atrás1.svg",
+        "hidden": false
+      },
+      "accessories": null
+    }
+  }
+}

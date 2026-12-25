@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 172.41 221.32">
+  <defs>
+    <style>
+      .cls-1, .cls-2 {
+        fill: #9e1a16;
+      }
+
+      .cls-1, .cls-3 {
+        mix-blend-mode: screen;
+        opacity: .3;
+      }
+
+      .cls-4 {
+        fill: #a72017;
+      }
+
+      .cls-5 {
+        fill: #ee7220;
+      }
+
+      .cls-6 {
+        isolation: isolate;
+      }
+
+      .cls-7 {
+        fill: #b82718;
+      }
+
+      .cls-8 {
+        fill: #ec6922;
+      }
+
+      .cls-9 {
+        fill: #d22f17;
+      }
+    </style>
+  </defs>
+  <g class="cls-6">
+    <g id="Camada_1" data-name="Camada 1">
+      <g>
+        <rect class="cls-7" width="50.83" height="221.32"/>
+        <rect class="cls-2" x="50.83" width="121.58" height="221.32" transform="translate(223.25 221.32) rotate(-180)"/>
+        <rect class="cls-9" x="45.84" width="5" height="221.32"/>
+        <g>
+          <rect class="cls-4" y="36.81" width="50.83" height="25"/>
+          <rect class="cls-7" x="45.84" y="36.81" width="5" height="25"/>
+        </g>
+        <g>
+          <rect class="cls-4" y="98.39" width="50.83" height="25"/>
+          <rect class="cls-7" x="45.84" y="98.39" width="5" height="25"/>
+        </g>
+        <g>
+          <rect class="cls-4" y="159.97" width="50.83" height="25"/>
+          <rect class="cls-7" x="45.84" y="159.97" width="5" height="25"/>
+        </g>
+        <g class="cls-3">
+          <rect class="cls-8" y="165.18" width="50.83" height="14.58"/>
+          <rect class="cls-5" x="45.84" y="165.18" width="5" height="14.58"/>
+        </g>
+        <g class="cls-3">
+          <rect class="cls-8" y="42.02" width="50.83" height="14.58"/>
+          <rect class="cls-5" x="45.84" y="42.02" width="5" height="14.58"/>
+        </g>
+        <g class="cls-3">
+          <rect class="cls-8" y="103.6" width="50.83" height="14.58"/>
+          <rect class="cls-5" x="45.84" y="103.6" width="5" height="14.58"/>
+        </g>
+        <g>
+          <rect class="cls-1" x="64.15" y="24.25" width="94.94" height="22.52"/>
+          <rect class="cls-1" x="64.15" y="68.06" width="94.94" height="85.2"/>
+          <rect class="cls-1" x="64.15" y="174.56" width="94.94" height="22.52"/>
+        </g>
+      </g>
+    </g>
+  </g>
+</svg>

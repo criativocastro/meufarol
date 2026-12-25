@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 404.96 475.56">
+  <defs>
+    <style>
+      .cls-1 {
+        fill: #b54517;
+      }
+
+      .cls-2 {
+        fill: #b84a17;
+      }
+
+      .cls-3 {
+        isolation: isolate;
+      }
+
+      .cls-4, .cls-5 {
+        fill: #a33b16;
+      }
+
+      .cls-5 {
+        mix-blend-mode: multiply;
+        opacity: .3;
+      }
+
+      .cls-6 {
+        fill: #d45515;
+      }
+
+      .cls-7 {
+        fill: #a53c16;
+      }
+    </style>
+  </defs>
+  <g class="cls-3">
+    <g id="Camada_5" data-name="Camada 5">
+      <g>
+        <rect class="cls-2" x="232.54" y="256.44" width="24.42" height="217.37"/>
+        <rect class="cls-4" x="256.96" y="256.44" width="147.99" height="217.37" transform="translate(661.92 730.24) rotate(-180)"/>
+        <rect class="cls-6" x="251.77" y="256.44" width="5.19" height="217.37"/>
+        <g>
+          <rect class="cls-7" x="232.54" y="292.59" width="24.42" height="24.56"/>
+          <rect class="cls-1" x="251.77" y="292.59" width="5.19" height="24.56"/>
+        </g>
+        <g>
+          <rect class="cls-7" x="232.54" y="353.07" width="24.42" height="24.56"/>
+          <rect class="cls-1" x="251.77" y="353.07" width="5.19" height="24.56"/>
+        </g>
+        <g>
+          <rect class="cls-7" x="232.54" y="413.55" width="24.42" height="24.55"/>
+          <rect class="cls-1" x="251.77" y="413.55" width="5.19" height="24.55"/>
+        </g>
+        <rect class="cls-5" x="275.84" y="277.68" width="110.24" height="174.88" transform="translate(661.92 730.24) rotate(-180)"/>
+      </g>
+    </g>
+  </g>
+</svg>
