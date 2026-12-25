@@ -25,12 +25,15 @@ async function startCloudSession() {
 
 function enterCloudAccount(account, freshLogin) {
   Object.assign(state, readStoredState(), { account, loggedIn:true });
+  window.syncDevicePreviewAccess?.();
   if (!state.profileConfigured) {
     state.playerName = account.name;
     state.profile.sex = account.sex;
-    state.wallet = 500;
+    state.wallet = isMasterAccount(account) ? 500 : 0;
     gameStorage.setItem("biblia_player", account.name);
-    gameStorage.setItem("biblia_wallet", "500");
+    gameStorage.setItem("biblia_wallet", String(state.wallet));
+    gameStorage.setItem("biblia_account", JSON.stringify(account));
+    window.syncDevicePreviewAccess?.();
     closeModal();
     openCharacterCustomizer();
     return;
@@ -90,6 +93,7 @@ async function logoutCloudAccount() {
   Object.assign(state, readStoredState(), { account:null, loggedIn:false });
   cloudRankingUsers = [];
   cloudRankingAt = 0;
+  window.syncDevicePreviewAccess?.();
   renderAccountScreen("login");
 }
 

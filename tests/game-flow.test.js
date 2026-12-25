@@ -33,6 +33,16 @@ test("cada livro possui ícone e variação própria dentro da paleta da seção
   assert(context.appearances.every(item => item.icon && item.style.includes("--book-one:hsl(")));
 });
 
+test("nova rodada usa barra superior e confirmação compacta", () => {
+  assert.match(source, /Nova Rodada/);
+  assert.match(source, /mode-selection-toolbar/);
+  assert.match(source, />Iniciar <span>→<\/span>/);
+  assert.doesNotMatch(source, /PREPARAÇÃO DA PARTIDA|Selecione uma seção desbloqueada|Confirmar modo e iniciar quiz|Você tem certeza|Alternativa:/);
+  assert.match(source, /<strong>Confirma\?<\/strong>/);
+  assert.match(source, /id="cancelConfirm">Não<\/button>/);
+  assert.match(source, /id="answerNow">Sim<\/button>/);
+});
+
 test("biblioteca começa na coleção sem o cenário ilustrado", () => {
   const renderCode = librarySource.slice(
     librarySource.indexOf("function renderLibrary()"),
@@ -66,7 +76,7 @@ test("biblioteca começa na coleção sem o cenário ilustrado", () => {
   assert.doesNotMatch(app.innerHTML, /office-scene|office-avatar|office-background|office-trophy-row/);
 });
 
-test("login preserva a conta cadastrada e restaura 500 talentos", () => {
+test("login preserva a conta cadastrada e não concede 500 a usuários comuns", () => {
   const entries = new Map();
   const state = {
     playerName:"",
@@ -81,16 +91,24 @@ test("login preserva a conta cadastrada e restaura 500 talentos", () => {
     state, gameStorage:{
       setItem(key, value) { entries.set(key, value); }
     },
-    closeModal() {}, renderLobby() { lobby++; }
+    closeModal() {}, renderLobby() { lobby++; },
+    window:{},
+    isMasterAccount: accountValue => accountValue.email === "weverton.castro@live.com"
   });
+  context.isMasterAccount = context.isMasterAccount;
   vm.runInContext(section("function finishAccountLogin(", "function openAccountFlow("), context);
   context.finishAccountLogin(account);
   assert.equal(state.playerName, "Ana");
-  assert.equal(state.wallet, 500);
+  assert.equal(state.wallet, 12);
   assert.equal(state.loggedIn, true);
-  assert.equal(entries.get("biblia_wallet"), "500");
+  assert.equal(entries.get("biblia_wallet"), "12");
   assert.equal(lobby, 1);
   assert.equal(JSON.parse(entries.get("biblia_account")).username, "jogador".replace("jogador","ana.silva"));
+
+  state.wallet = 12;
+  context.finishAccountLogin({ ...account, email:"weverton.castro@live.com" });
+  assert.equal(state.wallet, 500);
+  assert.equal(entries.get("biblia_wallet"), "500");
 });
 
 test("avatar abre opções de personalização e preserva edição do jogador", () => {

@@ -22,6 +22,25 @@
   `;
   document.body.appendChild(root);
 
+  function isMasterSession() {
+    if (typeof state !== "undefined" && state?.account) {
+      return window.isMasterAccount?.(state.account) === true;
+    }
+    try {
+      const account = JSON.parse(localStorage.getItem("biblia_account") || "null");
+      return window.isMasterAccount?.(account) === true;
+    } catch {
+      return false;
+    }
+  }
+
+  function syncAccess() {
+    root.hidden = !isMasterSession();
+  }
+
+  window.syncDevicePreviewAccess = syncAccess;
+  syncAccess();
+
   const dialog = root.querySelector("dialog");
   const title = root.querySelector("#devicePreviewTitle");
   const stage = root.querySelector(".device-preview-stage");

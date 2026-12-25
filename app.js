@@ -30,6 +30,20 @@ const defaultAccount = {
   password:"1234",
   organizations:null
 };
+const masterAccount = {
+  name:"Weverton Castro",
+  username:"weverton",
+  birth:"2000-01-01",
+  sex:"male",
+  email:"weverton.castro@live.com",
+  password:"123456",
+  organizations:null
+};
+
+function isMasterAccount(account) {
+  return String(account?.email || "").trim().toLowerCase() === masterAccount.email;
+}
+window.isMasterAccount = isMasterAccount;
 
 const usernameRegistryKey = "biblia_registered_usernames";
 const demoRankingUsers = [
@@ -502,7 +516,7 @@ function renderLobby() {
               <span>Bem-vindo ao</span>
               <h1>MEU FAROL</h1>
               <p>Teste seus conhecimentos e conquiste grandes pontuações!</p>
-              <button class="hero-start" id="startGame"><span class="play-icon">▶</span> Iniciar Quiz</button>
+              <button class="hero-start" id="startGame"><span class="play-icon">▶</span> Nova Rodada</button>
             </div>
             <div class="lobby-character" aria-hidden="true">
               ${avatarMarkup("neutral", true)}
@@ -832,28 +846,22 @@ function renderModeSelection() {
     <main class="dashboard-app mode-selection-app">
       <nav class="mode-selection-nav">
         <div class="brand-lockup"><span class="brand-book">▣</span><strong>MEU FAROL</strong></div>
-        <button class="mode-selection-back" id="backToLobby">← Voltar ao início</button>
       </nav>
       <section class="mode-selection-content">
         <header class="mode-selection-heading">
-          <span>PREPARAÇÃO DA PARTIDA</span>
           <h1>Escolha o modo do jogo</h1>
-          <p>Selecione uma seção desbloqueada ou confirme o modo atual antes de começar.</p>
         </header>
+        <div class="mode-selection-toolbar">
+          <button class="mode-selection-cancel" id="cancelModeSelection">Voltar</button>
+          <div class="mode-selection-current" role="tab" aria-label="Modo selecionado"><small>Modo selecionado</small><strong id="selectedModeName">${escapeHtml(selectedMode.name)}</strong></div>
+          <button class="mode-selection-confirm" id="confirmMode">Iniciar <span>→</span></button>
+        </div>
         <div class="mode-selection-grid">
           ${modeOptionsMarkup()}
         </div>
-        <footer class="mode-selection-footer">
-          <div class="mode-selection-current"><small>Modo selecionado</small><strong id="selectedModeName">${escapeHtml(selectedMode.name)}</strong></div>
-          <div class="mode-selection-actions">
-            <button class="mode-selection-cancel" id="cancelModeSelection">Voltar</button>
-            <button class="mode-selection-confirm" id="confirmMode">Confirmar modo e iniciar quiz <span>→</span></button>
-          </div>
-        </footer>
       </section>
     </main>
   `;
-  document.querySelector("#backToLobby").addEventListener("click", renderLobby);
   document.querySelector("#cancelModeSelection").addEventListener("click", renderLobby);
   document.querySelector("#confirmMode").addEventListener("click", ensurePlayerThenStart);
   bindModeOptions();
@@ -944,21 +952,23 @@ function logoutAccount() {
   }
   state.loggedIn = false;
   gameStorage.setItem("biblia_logged_in", "false");
+  window.syncDevicePreviewAccess?.();
   renderAccountScreen("login");
 }
 
 function finishAccountLogin(account) {
   state.playerName = account.name;
   state.profile.sex = account.sex;
-  state.wallet = 500;
+  if (isMasterAccount(account)) state.wallet = 500;
   state.loggedIn = true;
   state.profileConfigured = true;
-  gameStorage.setItem("biblia_wallet", "500");
+  gameStorage.setItem("biblia_wallet", String(state.wallet));
   gameStorage.setItem("biblia_logged_in", "true");
   gameStorage.setItem("biblia_player", account.name);
   gameStorage.setItem("biblia_account", JSON.stringify(account));
   gameStorage.setItem("biblia_profile", JSON.stringify(state.profile));
   gameStorage.setItem("biblia_profile_configured", "true");
+  window.syncDevicePreviewAccess?.();
   closeModal();
   renderLobby();
 }
@@ -1042,6 +1052,10 @@ function openAccountFlow(mode, asPage = false) {
     if (account) {
       const email = document.querySelector("#accountEmail").value.trim().toLowerCase();
       const password = document.querySelector("#accountPassword").value;
+      if (email === masterAccount.email && password === masterAccount.password) {
+        finishAccountLogin(masterAccount);
+        return;
+      }
       if (email !== String(account.email || "").trim().toLowerCase() || password !== String(account.password || "")) {
         document.querySelector(".account-modal").classList.add("account-error");
         document.querySelector("#accountAuthError").textContent = "Email ou senha incorretos. Confira os dados cadastrados.";
@@ -1076,14 +1090,15 @@ function openAccountFlow(mode, asPage = false) {
     state.playerName = name;
     state.profile.sex = sex;
     state.account = { name, username, birth, sex, email, password, organizations:hasOrganization ? { ...defaultDistrictUnits } : null };
-    state.wallet = 500;
+    state.wallet = isMasterAccount(state.account) ? 500 : 0;
     state.loggedIn = true;
-    gameStorage.setItem("biblia_wallet", "500");
+    gameStorage.setItem("biblia_wallet", String(state.wallet));
     gameStorage.setItem("biblia_logged_in", "true");
     saveRegisteredUsername(username, email);
     gameStorage.setItem("biblia_player", name);
     gameStorage.setItem("biblia_account", JSON.stringify(state.account));
     gameStorage.setItem("biblia_profile", JSON.stringify(state.profile));
+    window.syncDevicePreviewAccess?.();
     closeModal();
     openCharacterCustomizer();
   });
@@ -1619,8 +1634,7 @@ function openConfirmation() {
   confirmation.setAttribute("role", "group");
   confirmation.setAttribute("aria-label", "Confirmação de resposta");
   confirmation.innerHTML = `
-    <strong>Você tem certeza?</strong>
-    <span>Alternativa: <b>${state.selected}</b></span>
+    <strong>Confirma?</strong>
     <div class="answer-confirmation-actions">
       <button type="button" class="modal-secondary" id="cancelConfirm">Não</button>
       <button type="button" class="modal-primary" id="answerNow">Sim</button>
