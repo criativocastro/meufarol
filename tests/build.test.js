@@ -1,0 +1,28 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { build } = require("../scripts/build-vercel");
+
+const { rewrites } = require("../vercel.json");
+
+test("o site publicado tem tudo o que a página carrega e nada do servidor", async context => {
+  const output = fs.mkdtempSync(path.join(os.tmpdir(), "meu-farol-dist-"));
+  context.after(() => fs.rmSync(output, { recursive:true, force:true }));
+  await build(output);
+  const exists = file => fs.existsSync(path.join(output, file));
+
+  const page = fs.readFileSync(path.join(output, "index.html"), "utf8");
+  const assets = [...page.matchAll(/(?:src|href)="(?!https?:)([^"]+)"/g)].map(match => match[1]);
+  assert(assets.length > 5);
+  for (const asset of [...assets, "book-summaries.json", ...rewrites.map(rule => rule.destination)]) {
+    assert(exists(asset), `Faltou ${asset}`);
+  }
+  const parts = JSON.parse(fs.readFileSync(path.join(output, "dados", "arquivos-male.json"), "utf8"));
+  assert(parts.length > 0);
+  for (const part of parts) assert(exists(decodeURIComponent(part.url.split("?")[0])), `Faltou ${part.url}`);
+  for (const file of ["server.js", "challenge-engine.js", "supabase.sql", "personagens.html", "tests", "package.json"]) {
+    assert(!exists(file), `${file} não deveria ser publicado`);
+  }
+});

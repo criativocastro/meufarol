@@ -1,3 +1,5 @@
 node_modules/
+dist/
+.vercel/
 .tmp.driveupload/
 .tmp.drivedownload/

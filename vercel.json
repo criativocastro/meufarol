@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "buildCommand": "node scripts/build-vercel.js",
+  "outputDirectory": "dist",
+  "rewrites": [
+    {
+      "source": "/api/personagens/arquivos",
+      "has": [{ "type": "query", "key": "sexo", "value": "female" }],
+      "destination": "/dados/arquivos-female.json"
+    },
+    { "source": "/api/personagens/arquivos", "destination": "/dados/arquivos-male.json" },
+    { "source": "/api/personagens/combinacoes", "destination": "/dados/combinacoes-male.json" }
+  ]
+}

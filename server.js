@@ -318,7 +318,13 @@ async function listCharacterFiles(sex) {
   const pairs = await readHairPairs(sex);
   const groups = await Promise.all(Object.entries(characterFolders).map(async ([slot, folder]) => {
     const directory = path.join(sexDirectory, folder);
-    await checkDirectory(directory);
+    try {
+      await checkDirectory(directory);
+    } catch (error) {
+      // O Git não guarda pastas vazias, então uma cópia do projeto pode não tê-las.
+      if (error.code === "ENOENT") return [];
+      throw error;
+    }
     const entries = await fs.promises.readdir(directory, { withFileTypes: true });
     const files = entries.filter(entry => entry.isFile() && path.extname(entry.name).toLowerCase() === ".svg")
       .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
@@ -334,7 +340,7 @@ async function listCharacterFiles(sex) {
   return groups.flat();
 }
 
-http.createServer((req, res) => {
+const server = http.createServer((req, res) => {
   const requestUrl = new URL(req.url, "http://localhost");
   const urlPath = decodeURIComponent(requestUrl.pathname);
   const sex = requestUrl.searchParams.get("sexo") || "male";
@@ -395,6 +401,12 @@ http.createServer((req, res) => {
     });
     res.end(data);
   });
-}).listen(port, "127.0.0.1", () => {
-  console.log(`Meu Farol local: http://127.0.0.1:${port}`);
 });
+
+if (require.main === module) {
+  server.listen(port, "127.0.0.1", () => {
+    console.log(`Meu Farol local: http://127.0.0.1:${port}`);
+  });
+}
+
+module.exports = { listCharacterFiles, readCombinationFiles };

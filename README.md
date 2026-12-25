@@ -24,7 +24,15 @@ Se uma versão anterior do `supabase.sql` já tiver sido executada, apague as ta
 
 Nas salas, os créditos, o relógio e a pontuação são controlados pelo banco. As perguntas são enviadas pelo navegador do criador, que portanto conhece as respostas. Talentos, biblioteca, troféus e pontuação do ranking continuam calculados no navegador e podem ser manipulados por quem tiver conhecimento técnico; não use o jogo para premiações reais. Se o mesmo usuário alterar o progresso em dois aparelhos ao mesmo tempo, prevalece o que salvar primeiro.
 
-O servidor `node server.js` atende apenas este computador. Para jogar pela internet, cada participante precisa executar o projeto com a mesma configuração, ou o aplicativo precisa ser publicado.
+O servidor `node server.js` atende apenas este computador. Para jogar pela internet, publique na Vercel.
+
+## Publicar na Vercel
+
+1. Confira [supabase-config.js](supabase-config.js) e envie o projeto ao GitHub.
+2. Em [vercel.com/new](https://vercel.com/new), importe o repositório e clique em **Deploy**, sem alterar as opções: [vercel.json](vercel.json) já define o build.
+3. No Supabase, em **Authentication → URL Configuration**, troque **Site URL** pelo endereço gerado pela Vercel e mantenha `http://127.0.0.1:3000/**` em **Redirect URLs** para continuar testando no computador.
+
+Cada novo `git push` atualiza o site. O build ([scripts/build-vercel.js](scripts/build-vercel.js)) publica em `dist/` apenas o que o navegador usa e gera as listas de peças do personagem. O Estúdio de Personagens não é publicado, pois precisa gravar arquivos: use-o localmente e envie as peças novas com `git push`. Um arquivo novo carregado pela página precisa ser incluído em `publicFiles` no script de build.
 
 Para testar, inclusive o SQL em um Postgres embutido:
 

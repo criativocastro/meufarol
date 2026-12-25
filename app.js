@@ -483,7 +483,7 @@ function renderLobby() {
             <div class="profile-menu" id="profileMenu" hidden>
               <strong class="profile-menu-username">@${escapeHtml(state.account?.username || "")}</strong>
               <button id="customizeCharacter">Personalizar personagem</button>
-              <a id="navCharacterStudio" href="personagens.html">Estúdio de Personagens</a>
+              ${globalThis.MEU_FAROL_PUBLISHED ? "" : '<a id="navCharacterStudio" href="personagens.html">Estúdio de Personagens</a>'}
               <button id="editName">Editar jogador</button>
               <button id="logoutAccount">Sair da conta</button>
             </div>
