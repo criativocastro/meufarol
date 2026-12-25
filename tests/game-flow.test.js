@@ -35,12 +35,42 @@ test("cada livro possui ícone e variação própria dentro da paleta da seção
 
 test("nova rodada usa barra superior e confirmação compacta", () => {
   assert.match(source, /Nova Rodada/);
+  assert.match(source, /Selecione o modo/);
   assert.match(source, /mode-selection-toolbar/);
+  assert.match(source, /id="selectedModeButton"/);
+  assert.match(source, /id="modeSelectionPopover"/);
+  assert.match(source, /mode-dropdown-option/);
   assert.match(source, />Iniciar <span>→<\/span>/);
   assert.doesNotMatch(source, /PREPARAÇÃO DA PARTIDA|Selecione uma seção desbloqueada|Confirmar modo e iniciar quiz|Você tem certeza|Alternativa:/);
   assert.match(source, /<strong>Confirma\?<\/strong>/);
   assert.match(source, /id="cancelConfirm">Não<\/button>/);
   assert.match(source, /id="answerNow">Sim<\/button>/);
+});
+
+test("o farol na seleção de modo retorna ao lobby", () => {
+  const elements = new Map();
+  const element = selector => {
+    if (!elements.has(selector)) elements.set(selector, {
+      addEventListener(event, handler) { this[event] = handler; },
+      setAttribute() {}
+    });
+    return elements.get(selector);
+  };
+  let visits = 0;
+  const app = { innerHTML:"" };
+  const context = vm.createContext({
+    app, state:{ mode:"PENTATEUCH", unlockedModes:["PENTATEUCH"] },
+    modes:[{ value:"PENTATEUCH", name:"Pentateuco" }], modeOptionDetails:[],
+    updateAggregateModes() {}, modeOptionsMarkup:() => "", bindModeOptions() {},
+    interfaceIcon:() => "<svg></svg>", escapeHtml:value => value,
+    renderLobby() { visits++; }, ensurePlayerThenStart() {},
+    document:{ querySelector:element, querySelectorAll:() => [] }
+  });
+  vm.runInContext(section("function renderModeSelection()", "function updateAggregateModes()"), context);
+  context.renderModeSelection();
+  assert.match(app.innerHTML, /id="modeBrandHome"[^>]*>.*<svg>/);
+  element("#modeBrandHome").click();
+  assert.equal(visits, 1);
 });
 
 test("biblioteca começa na coleção sem o cenário ilustrado", () => {

@@ -50,6 +50,8 @@ Se o navegador ainda não possuir uma conta, o aplicativo cria uma conta padrão
 
 A tela inicial mostra o personagem personalizado e oferece atalhos para editá-lo e para o ranking demonstrativo. Clique no avatar do perfil para acessar a personalização, o Estúdio de Personagens e a edição do jogador. O nível e o total de troféus aparecem no perfil. O primeiro desbloqueio de seção custa 50 talentos e cada desbloqueio seguinte custa 20% a mais, arredondado para duas casas decimais; os modos abrangentes são liberados automaticamente.
 
+O ícone de farol nas telas em que aparece retorna ao início. Durante uma partida, é necessário confirmar a saída.
+
 Na primeira abertura após a atualização da economia, o saldo, as compras, os desbloqueios, os troféus e os históricos locais são zerados uma única vez. A conta e o personagem personalizado são preservados. Como cada navegador e endereço possui dados próprios, a redefinição acontece separadamente em cada um; feche ou atualize outras abas antigas do jogo antes de continuar.
 
 Ao tentar uma compra ou alteração paga sem talentos suficientes, o jogo informa que é necessário acertar mais perguntas para ganhar talentos.

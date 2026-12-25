@@ -55,6 +55,7 @@ button { cursor: pointer; }
   color:var(--gold); border:1px solid rgba(216,182,92,.38); background:rgba(216,182,92,.06);
   font-size:23px;
 }
+.brand-book svg { width:26px; height:26px; }
 .nav-menu-toggle { display:none; }
 .nav-links { display:flex; align-self:stretch; align-items:center; justify-content:center; gap:4px; flex:1; }
 .nav-link {
@@ -264,7 +265,6 @@ button { cursor: pointer; }
   width:min(1200px,calc(100% - 44px)); height:82px; margin:0 auto;
   display:flex; align-items:center; justify-content:space-between; color:white;
 }
-.mode-selection-nav .brand-lockup { cursor:default; }
 .mode-selection-back {
   min-height:40px; padding:0 14px; border:1px solid rgba(255,255,255,.18);
   border-radius:10px; background:rgba(255,255,255,.06); color:white; font-weight:700;
@@ -281,14 +281,46 @@ button { cursor: pointer; }
 .mode-selection-grid .mode-option { min-height:72px; padding:10px 12px; }
 .mode-selection-grid .mode-option small { font-size:11px; }
 .mode-selection-toolbar {
+  position:relative;
   display:grid; grid-template-columns:auto minmax(180px,1fr) auto; align-items:center; gap:12px;
   margin:0 0 18px; padding:12px 14px; border-radius:14px; background:white;
   box-shadow:0 12px 28px rgba(8,24,45,.08);
 }
 .mode-selection-toolbar .mode-selection-current {
-  justify-self:center; min-width:220px; padding:8px 16px; border:1px solid #DDE4EC;
-  border-radius:10px; background:#F7FAFC; text-align:center;
+  position:relative; justify-self:center; min-width:220px; padding:8px 16px; border:1px solid #DDE4EC;
+  border-radius:10px; background:#F7FAFC; text-align:center; color:#112B4A; cursor:pointer;
 }
+.mode-selection-toolbar .mode-selection-current > span {
+  position:absolute; right:10px; top:50%; transform:translateY(-50%); color:#718096;
+}
+.mode-selection-toolbar .mode-selection-current[aria-expanded="true"] > span {
+  transform:translateY(-50%) rotate(180deg);
+}
+.mode-selection-popover {
+  position:absolute; z-index:10; top:calc(100% + 6px); left:50%; width:min(420px,calc(100% - 24px));
+  max-height:min(420px,60vh); overflow-y:auto; transform:translateX(-50%); padding:8px;
+  border:1px solid #DDE4EC; border-radius:14px; background:white;
+  box-shadow:0 18px 44px rgba(8,24,45,.18);
+}
+.mode-selection-popover[hidden] { display:none; }
+.mode-dropdown-option {
+  width:100%; min-height:58px; display:grid; grid-template-columns:38px 1fr 24px; align-items:center; gap:10px;
+  border:1px solid transparent; border-radius:10px; background:white; color:#112B4A; padding:7px 10px; text-align:left;
+}
+.mode-dropdown-option + .mode-dropdown-option { margin-top:4px; }
+.mode-dropdown-option:hover, .mode-dropdown-option.selected {
+  border-color:#9EDAF3; background:#F0F9FD;
+}
+.mode-dropdown-option.locked { opacity:.72; }
+.mode-dropdown-option .mode-icon {
+  width:38px; height:38px; display:grid; place-items:center; border-radius:9px; background:#EEF2F6; color:#087DAC;
+  font-size:20px;
+}
+.mode-dropdown-option strong, .mode-dropdown-option small { display:block; }
+.mode-dropdown-option strong { font-size:13px; }
+.mode-dropdown-option small { margin-top:2px; color:#718096; font-size:10px; }
+.mode-dropdown-option i { width:18px; height:18px; color:#087DAC; }
+.mode-dropdown-option i svg { width:18px; height:18px; }
 .mode-selection-footer {
   display:flex; align-items:center; justify-content:space-between; gap:18px;
   margin-top:18px; padding:16px 20px; border-radius:14px; background:white;
@@ -310,7 +342,6 @@ button { cursor: pointer; }
   width:min(1200px,calc(100% - 44px)); height:82px; margin:0 auto;
   display:flex; align-items:center; justify-content:space-between; color:white;
 }
-.district-nav .brand-lockup { cursor:default; }
 .district-back {
   min-height:40px; padding:0 14px; border:1px solid rgba(255,255,255,.18);
   border-radius:10px; background:rgba(255,255,255,.06); color:white; font-weight:700;
@@ -435,6 +466,7 @@ button { cursor: pointer; }
 }
 .quiz-brand { border:0;background:transparent;color:white;padding:0;font-family:Poppins,Inter,sans-serif;font-size:18px;font-weight:800;text-align:left;white-space:nowrap; }
 .quiz-brand span { color:var(--gold);margin-right:8px; }
+.quiz-brand span svg { width:24px; height:24px; vertical-align:middle; }
 .quiz-topbar .quiz-back { margin:0;height:42px;padding:0 14px;border-radius:10px;font-size:13px;white-space:nowrap; }
 .quiz-question-count { justify-self:center;color:#C5D1E1;font-size:14px;font-weight:700;white-space:nowrap; }
 .quiz-sound { display:grid;place-items:center;width:44px;height:44px;border:1px solid rgba(255,255,255,.12);border-radius:50%;background:rgba(255,255,255,.055);color:white; }

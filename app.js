@@ -416,6 +416,7 @@ const interfaceIcons = {
   district:'<circle cx="12" cy="7" r="3"/><path d="M6 20v-1a6 6 0 0 1 12 0v1M4 12a3 3 0 0 0-1 5m17-5a3 3 0 0 1 1 5"/>',
   character:'<circle cx="12" cy="7" r="3"/><path d="M5 21v-2a7 7 0 0 1 14 0v2M18 4v4m-2-2h4"/>',
   crown:'<path d="m3 7 4 3 5-6 5 6 4-3-2 10H5zM5 20h14"/>',
+  lighthouse:'<path d="M12 2v2M7 8h10M8 8V5h8v3M9 8 7 21h10L15 8M6 21h12M9 14h6M10 10h4M3 5l3 1M21 5l-3 1"/>',
   lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/>'
 };
 
@@ -475,7 +476,7 @@ function renderLobby() {
     <main class="dashboard-app">
       <nav class="top-nav">
         <button class="brand-lockup" id="brandHome" aria-label="Meu Farol">
-          <span class="brand-book">▣</span>
+          <span class="brand-book">${interfaceIcon("lighthouse")}</span>
           <strong>MEU FAROL</strong>
         </button>
         <button class="nav-menu-toggle" id="navToggle" aria-label="Abrir menu">☰</button>
@@ -690,7 +691,7 @@ function renderDistrict(activeDivision = "church") {
   app.innerHTML = `
     <main class="dashboard-app district-app">
       <nav class="district-nav">
-        <div class="brand-lockup"><span class="brand-book">▣</span><strong>MEU FAROL</strong></div>
+        <button class="brand-lockup" id="districtBrandHome" type="button" aria-label="Meu Farol: voltar ao início"><span class="brand-book">${interfaceIcon("lighthouse")}</span><strong>MEU FAROL</strong></button>
         <button class="district-back" id="districtBack">← Voltar ao início</button>
       </nav>
       <section class="district-content">
@@ -800,6 +801,7 @@ function renderDistrict(activeDivision = "church") {
     </main>
   `;
   document.querySelector("#districtBack").addEventListener("click", renderLobby);
+  document.querySelector("#districtBrandHome").addEventListener("click", renderLobby);
   document.querySelector("#districtAccount")?.addEventListener("click", () => openAccountFlow());
   document.querySelector("#linkDefaultDistrict")?.addEventListener("click", linkToDefaultDistrict);
   document.querySelector("#changeDistrictLink")?.addEventListener("click", linkToDefaultDistrict);
@@ -845,15 +847,28 @@ function renderModeSelection() {
   app.innerHTML = `
     <main class="dashboard-app mode-selection-app">
       <nav class="mode-selection-nav">
-        <div class="brand-lockup"><span class="brand-book">▣</span><strong>MEU FAROL</strong></div>
+        <button class="brand-lockup" id="modeBrandHome" type="button" aria-label="Meu Farol: voltar ao início"><span class="brand-book">${interfaceIcon("lighthouse")}</span><strong>MEU FAROL</strong></button>
       </nav>
       <section class="mode-selection-content">
         <header class="mode-selection-heading">
-          <h1>Escolha o modo do jogo</h1>
+          <h1>Selecione o modo</h1>
         </header>
         <div class="mode-selection-toolbar">
           <button class="mode-selection-cancel" id="cancelModeSelection">Voltar</button>
-          <div class="mode-selection-current" role="tab" aria-label="Modo selecionado"><small>Modo selecionado</small><strong id="selectedModeName">${escapeHtml(selectedMode.name)}</strong></div>
+          <button class="mode-selection-current" id="selectedModeButton" type="button" aria-expanded="false" aria-controls="modeSelectionPopover">
+            <small>Modo selecionado</small>
+            <strong id="selectedModeName">${escapeHtml(selectedMode.name)}</strong>
+            <span aria-hidden="true">⌄</span>
+          </button>
+          <div class="mode-selection-popover" id="modeSelectionPopover" hidden>
+            ${modeOptionDetails.map(([value,name,description,icon]) => `
+              <button type="button" class="mode-dropdown-option ${state.mode === value ? "selected" : ""} ${state.unlockedModes.includes(value) ? "" : "locked"}" data-dropdown-mode="${value}">
+                <span class="mode-icon">${icon}</span>
+                <span><strong>${name}</strong><small>${description}</small></span>
+                <i aria-hidden="true">${state.unlockedModes.includes(value) ? "✓" : interfaceIcon("lock")}</i>
+              </button>
+            `).join("")}
+          </div>
           <button class="mode-selection-confirm" id="confirmMode">Iniciar <span>→</span></button>
         </div>
         <div class="mode-selection-grid">
@@ -863,7 +878,31 @@ function renderModeSelection() {
     </main>
   `;
   document.querySelector("#cancelModeSelection").addEventListener("click", renderLobby);
+  document.querySelector("#modeBrandHome").addEventListener("click", renderLobby);
   document.querySelector("#confirmMode").addEventListener("click", ensurePlayerThenStart);
+  const selectedModeButton = document.querySelector("#selectedModeButton");
+  const modeSelectionPopover = document.querySelector("#modeSelectionPopover");
+  selectedModeButton.addEventListener("click", () => {
+    const opening = modeSelectionPopover.hidden;
+    modeSelectionPopover.hidden = !opening;
+    selectedModeButton.setAttribute("aria-expanded", String(opening));
+  });
+  document.querySelectorAll(".mode-dropdown-option").forEach(button => button.addEventListener("click", () => {
+    const mode = button.dataset.dropdownMode;
+    if (!state.unlockedModes.includes(mode)) {
+      unlockMode(mode);
+      return;
+    }
+    state.mode = mode;
+    document.querySelector("#selectedModeName").textContent = modes.find(item => item.value === mode).name;
+    document.querySelectorAll(".mode-dropdown-option").forEach(option => option.classList.remove("selected"));
+    button.classList.add("selected");
+    document.querySelectorAll(".mode-selection-grid .mode-option").forEach(option => {
+      option.classList.toggle("selected", option.dataset.mode === mode);
+    });
+    modeSelectionPopover.hidden = true;
+    selectedModeButton.setAttribute("aria-expanded", "false");
+  }));
   bindModeOptions();
 }
 
@@ -1401,7 +1440,7 @@ function renderGame() {
   app.innerHTML = `
     <main class="quiz-app">
       <header class="quiz-topbar">
-        <button class="quiz-brand" id="quitGame"><span>▣</span> MEU FAROL</button>
+        <button class="quiz-brand" id="quitGame" aria-label="Meu Farol: voltar ao início"><span>${interfaceIcon("lighthouse")}</span> MEU FAROL</button>
         <button class="quiz-back" id="quizBack">← Início</button>
         <strong class="quiz-question-count">Pergunta ${levelNumber} de 16</strong>
         <div class="quiz-talent">
