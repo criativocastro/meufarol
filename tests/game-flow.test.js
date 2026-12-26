@@ -45,6 +45,46 @@ test("nova rodada usa seleção na faixa inicial e confirmação de resposta com
   assert.match(source, /id="answerNow">Sim<\/button>/);
 });
 
+test("seleção da nova rodada começa no último modo sem abrir opções automaticamente", () => {
+  const elements = new Map();
+  const element = selector => {
+    if (!elements.has(selector)) elements.set(selector, {
+      addEventListener(event, handler) { this[event] = handler; },
+      setAttribute(name, value) { this[name] = value; },
+      focus() { this.focused = true; }
+    });
+    return elements.get(selector);
+  };
+  const entries = new Map([
+    ["biblia_last_played_mode_jogador", "HISTORY"]
+  ]);
+  const state = { screen:"lobby", mode:"PENTATEUCH", playerName:"jogador", unlockedModes:["PENTATEUCH", "HISTORY"] };
+  const context = vm.createContext({
+    state,
+    modes:[{ value:"PENTATEUCH", name:"Pentateuco" }, { value:"HISTORY", name:"Históricos" }],
+    gameStorage:{ getItem:key => entries.get(key) || null, setItem(key, value) { entries.set(key, value); } },
+    getPlayerAttempts:() => [],
+    renderLobby() {},
+    closeRoundSetup() {},
+    document:{
+      querySelector:element,
+      querySelectorAll:() => []
+    }
+  });
+  vm.runInContext(
+    section("function selectMode(", "function topNavMarkup(") +
+    section("function getPlayerStorageKey(", "function formatAttemptDate(") +
+    section("function openRoundSetup()", "function closeRoundSetup()"),
+    context
+  );
+  context.openRoundSetup();
+  assert.equal(context.state.mode, "HISTORY");
+  assert.equal(element("#roundMode").value, "HISTORY");
+  assert.equal(element("#roundSetup").hidden, false);
+  assert.equal(element("#roundSetupTitle").focused, true);
+  assert.equal(element("#roundMode").focused, undefined);
+});
+
 test("seleção de modo abre e fecha sem sair da tela inicial", () => {
   const elements = new Map();
   const element = selector => {
@@ -56,11 +96,21 @@ test("seleção de modo abre e fecha sem sair da tela inicial", () => {
     return elements.get(selector);
   };
   let visits = 0;
-  const state = { screen:"lobby" };
+  const state = { screen:"lobby", unlockedModes:["PENTATEUCH"] };
   const context = vm.createContext({
-    state, renderLobby() { visits++; }, document:{ querySelector:element }
+    state,
+    modes:[{ value:"PENTATEUCH", name:"Pentateuco" }],
+    gameStorage:{ getItem:() => null, setItem() {} },
+    getPlayerAttempts:() => [],
+    selectMode(mode) { state.mode = mode; },
+    renderLobby() { visits++; },
+    document:{ querySelector:element }
   });
-  vm.runInContext(section("function renderModeSelection()", "function renderHelp()"), context);
+  vm.runInContext(
+    section("function getPlayerStorageKey(", "function formatAttemptDate(") +
+    section("function renderModeSelection()", "function renderHelp()"),
+    context
+  );
   context.renderModeSelection();
   assert.equal(visits, 1);
   assert.equal(state.screen, "modeSelection");
@@ -174,13 +224,15 @@ test("avatar abre opções de personalização e preserva edição do jogador", 
   };
   const app = { innerHTML:"" };
   let action;
+  const state = { wallet:0, sound:false, account:{ username:"ana.silva" }, loggedIn:true, unlockedModes:[] };
   const context = vm.createContext({
-    app, state:{ wallet:0, sound:false, account:{ username:"ana.silva" }, loggedIn:true, unlockedModes:[] }, formatTalents:value => String(value),
+    app, state, formatTalents:value => String(value),
     getLibraryData:() => ({}), playerTrophyProgress:() => ({ level:"II", earned:1, maximum:36 }),
     document:{ querySelector:element, querySelectorAll:() => [] },
     updateAggregateModes() {}, getPlayerAttempts:() => [],
     interfaceIcon:() => "", avatarMarkup:() => "", modeOptionsMarkup:() => "", escapeHtml:value => value, modeOptionDetails:[],
     bindModeOptions() {}, playOpening() {},
+    selectMode(mode) { state.mode = mode; },
     renderModeSelection() {}, editPlayerName() { action = "editar"; },
     toggleSound() {}, renderPerformance() {}, renderLibrary() {}, renderDistrict() {}, renderHelp() { action = "ajuda"; }, renderChallenge() {},
     leaveChallengeView() { action = "saiu do desafio"; },
@@ -282,7 +334,7 @@ test("troféus e níveis são calculados separadamente para cada conta", () => {
     }
   });
   vm.runInContext(
-    section("function getPlayerAttemptKey()", "function getPlayerAttempts()") +
+    section("function getPlayerStorageKey(", "function formatAttemptDate(") +
     bookAccessCode +
     librarySource.slice(librarySource.indexOf("const trophyLevels"), librarySource.indexOf("function renderPerformance()")),
     context

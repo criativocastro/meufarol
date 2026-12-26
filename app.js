@@ -454,12 +454,15 @@ function bindModeOptions() {
       unlockMode(mode);
       return;
     }
-    state.mode = mode;
-    document.querySelectorAll(".mode-option").forEach(option => option.classList.remove("selected"));
-    button.classList.add("selected");
-    const roundMode = document.querySelector("#roundMode");
-    if (roundMode) roundMode.value = mode;
+    selectMode(mode);
   }));
+}
+
+function selectMode(mode) {
+  state.mode = mode;
+  document.querySelectorAll(".mode-option").forEach(option => option.classList.toggle("selected", option.dataset.mode === mode));
+  const roundMode = document.querySelector("#roundMode");
+  if (roundMode) roundMode.value = mode;
 }
 
 function topNavMarkup(active = "") {
@@ -581,7 +584,7 @@ function renderLobby() {
               <p>Teste seus conhecimentos e conquiste grandes pontuações!</p>
             </div>
             <section class="round-setup" id="roundSetup" aria-labelledby="roundSetupTitle" hidden>
-              <h2 id="roundSetupTitle">Selecione o modo</h2>
+              <h2 id="roundSetupTitle" tabindex="-1">Selecione o modo</h2>
               <div class="round-setup-controls">
                 <select id="roundMode" aria-labelledby="roundSetupTitle">
                   ${modeOptionDetails.map(([value,name]) => `<option value="${value}" ${state.mode === value ? "selected" : ""} ${state.unlockedModes.includes(value) ? "" : "disabled"}>${escapeHtml(name)}${state.unlockedModes.includes(value) ? "" : " · bloqueado"}</option>`).join("")}
@@ -645,8 +648,7 @@ function renderLobby() {
   document.querySelector("#roundMode").addEventListener("change", event => {
     const mode = event.currentTarget.value;
     if (!state.unlockedModes.includes(mode)) return;
-    state.mode = mode;
-    document.querySelectorAll(".mode-option").forEach(option => option.classList.toggle("selected", option.dataset.mode === mode));
+    selectMode(mode);
   });
   document.querySelector("#rankingButton").addEventListener("click", () => renderDistrict());
   document.querySelector("#outfitCollection").addEventListener("click", () => openCharacterCustomizer("edit"));
@@ -884,10 +886,18 @@ function renderModeSelection() {
 }
 
 function openRoundSetup() {
+  const savedMode = gameStorage.getItem(getLastPlayedModeKey());
+  const lastAttempt = savedMode ? null : getPlayerAttempts()[0];
+  const lastMode = savedMode || modes.find(mode => mode.name === lastAttempt?.modeName)?.value;
+  if (lastMode && modes.some(mode => mode.value === lastMode) && state.unlockedModes.includes(lastMode)) {
+    selectMode(lastMode);
+  } else if ((lastMode || !state.unlockedModes.includes(state.mode))) {
+    selectMode("PENTATEUCH");
+  }
   state.screen = "modeSelection";
   document.querySelector("#roundSetup").hidden = false;
   document.querySelector("#startGame").setAttribute("aria-expanded", "true");
-  document.querySelector("#roundMode").focus();
+  document.querySelector("#roundSetupTitle").focus();
 }
 
 function closeRoundSetup() {
@@ -1501,6 +1511,7 @@ function beginGame(practice, selectedQuestions) {
   state.selected = null;
   state.confirmed = false;
   state.gameMode = state.mode;
+  gameStorage.setItem(getLastPlayedModeKey(), state.gameMode);
   state.trophyEligible = !practice;
   state.lifelines = { eliminate:true, hint:true, skips:[true, true, true] };
   state.questions = selectedQuestions;
@@ -2402,9 +2413,17 @@ function openShop(tab = "character") {
   }));
 }
 
-function getPlayerAttemptKey() {
+function getPlayerStorageKey(prefix) {
   const email = state.account?.email || state.playerName || "guest";
-  return `biblia_attempts_${encodeURIComponent(email.toLowerCase())}`;
+  return `${prefix}_${encodeURIComponent(email.toLowerCase())}`;
+}
+
+function getPlayerAttemptKey() {
+  return getPlayerStorageKey("biblia_attempts");
+}
+
+function getLastPlayedModeKey() {
+  return getPlayerStorageKey("biblia_last_played_mode");
 }
 
 function getPlayerAttempts() {
