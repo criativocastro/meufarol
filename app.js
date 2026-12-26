@@ -583,8 +583,7 @@ function renderLobby() {
             <section class="round-setup" id="roundSetup" aria-labelledby="roundSetupTitle" hidden>
               <h2 id="roundSetupTitle">Selecione o modo</h2>
               <div class="round-setup-controls">
-                <label for="roundMode">Modo da partida</label>
-                <select id="roundMode">
+                <select id="roundMode" aria-labelledby="roundSetupTitle">
                   ${modeOptionDetails.map(([value,name]) => `<option value="${value}" ${state.mode === value ? "selected" : ""} ${state.unlockedModes.includes(value) ? "" : "disabled"}>${escapeHtml(name)}${state.unlockedModes.includes(value) ? "" : " · bloqueado"}</option>`).join("")}
                 </select>
                 <button class="round-confirm" id="confirmMode" type="button">Iniciar →</button>

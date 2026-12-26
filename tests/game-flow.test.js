@@ -37,7 +37,8 @@ test("nova rodada usa seleção na faixa inicial e confirmação de resposta com
   assert.match(source, /Nova Rodada/);
   assert.match(source, /Selecione o modo/);
   assert.match(source, /id="roundSetup"[^>]*hidden/);
-  assert.match(source, /id="roundMode"/);
+  assert.match(source, /id="roundMode" aria-labelledby="roundSetupTitle"/);
+  assert.doesNotMatch(source, />Modo da partida<\/label>/);
   assert.match(source, /id="confirmMode"[^>]*>Iniciar/);
   assert.match(source, /<strong>Confirma\?<\/strong>/);
   assert.match(source, /id="cancelConfirm">Não<\/button>/);
