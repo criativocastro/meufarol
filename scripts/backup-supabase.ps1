@@ -2,7 +2,10 @@
 param(
   [Parameter(Mandatory = $true)]
   [ValidatePattern('^[a-z0-9]{20}$')]
-  [string]$ProjectRef
+  [string]$ProjectRef,
+
+  [ValidatePattern('^[a-z0-9-]+\.pooler\.supabase\.com$')]
+  [string]$PoolerHost
 )
 
 $ErrorActionPreference = 'Stop'
@@ -40,7 +43,12 @@ try {
   $env:PGPASSWORD = [System.Runtime.InteropServices.Marshal]::PtrToStringBSTR($passwordPointer)
 
   $volume = '{0}:/backup' -f $backupDirectory
-  $databaseUri = 'postgresql://postgres@db.{0}.supabase.co:5432/postgres?sslmode=require' -f $ProjectRef
+  if ($PoolerHost) {
+    $databaseUri = 'postgresql://postgres.{0}@{1}:5432/postgres?sslmode=require' -f $ProjectRef, $PoolerHost
+  }
+  else {
+    $databaseUri = 'postgresql://postgres@db.{0}.supabase.co:5432/postgres?sslmode=require' -f $ProjectRef
+  }
   $containerPath = '/backup/{0}' -f $backupName
   $dockerArgs = @(
     'run', '--rm',
