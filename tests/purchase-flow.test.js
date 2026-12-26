@@ -102,29 +102,104 @@ test("livro bloqueado não pode ser comprado até desbloquear sua seção", () =
 });
 
 test("livro comprado permanece guardado, mas só pode ser lido após desbloquear a seção", async () => {
-  const book = { id:"book", name:"Josué", section:"Livros Históricos" };
+  const book = { id:"book", name:"Josué", section:"Livros Históricos", chapters:24 };
   const state = { unlockedModes:["PENTATEUCH"] };
   const data = { books:["book"] };
-  const content = { isConnected:true, closest:() => ({ classList:{ add() {} } }) };
-  let markup;
+  const handlers = {};
+  const nodes = {};
+  const content = {
+    isConnected:true,
+    style:{ setProperty(name, value) { this[name] = value; } },
+    setAttribute(name, value) { this[name] = value; }
+  };
+  const reader = {
+    isDark:false,
+    classList:{ toggle() { reader.isDark = !reader.isDark; return reader.isDark; } }
+  };
+  const app = { innerHTML:"" };
+  let modalMarkup;
+  let bindCount = 0;
+  let libraryReturns = 0;
+  let requestedPath;
   let requests = 0;
+  const markdown = `---
+titulo: "Josué"
+livro: "Josué"
+ordem: 1
+capitulos: 24
+idioma: "pt-BR"
+versao_biblica: "Nova Almeida Atualizada"
+---
+# Josué
+## Introdução
+
+Parágrafo **em destaque**.
+
+## Informações importantes
+
+### Capítulo 1
+
+Texto <script>não executável</script>.`;
   const context = vm.createContext({
     state, modes:[{ value:"HISTORY", name:"Livros Históricos", books:["Josué"] }],
-    bibleBooks:[book], getLibraryData:() => data, escapeHtml:value => value,
-    showModal(value) { markup = value; }, closeModal() {},
-    document:{ querySelector:selector => selector === "#bookContent" ? content : { addEventListener() {} } },
-    async fetch() { requests++; return { ok:true, async json() { return { Josué:[{ title:"Resumo", text:"Conteúdo" }] }; } }; }
+    bibleBooks:[book], getLibraryData:() => data,
+    escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, character => ({
+        "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
+      })[character]);
+    },
+    app, topNavMarkup:() => '<nav class="top-nav"></nav>',
+    bindTopNav() { bindCount++; },
+    showModal(value) { modalMarkup = value; }, closeModal() {},
+    renderLibrary() { libraryReturns++; },
+    document:{
+      querySelector(selector) {
+        if (selector === "#ebookContent") return content;
+        if (selector === "#ebookReader") return reader;
+        return nodes[selector] ||= {
+          addEventListener(_event, handler) { handlers[selector] = handler; },
+          setAttribute(name, value) { this[name] = value; },
+          textContent:""
+        };
+      }
+    },
+    async fetch(path) {
+      requestedPath = path;
+      requests++;
+      return { ok:true, async text() { return markdown; } };
+    }
   });
-  vm.runInContext("let bookIntroductions;\n" + bookAccessCode + librarySource.slice(librarySource.indexOf("async function openStudyBook(")), context);
+  vm.runInContext(bookAccessCode + librarySource.slice(librarySource.indexOf("async function openStudyBook(")), context);
   await context.openStudyBook("book");
-  assert.match(markup, /Seção bloqueada/);
+  assert.match(modalMarkup, /Seção bloqueada/);
   assert.equal(requests, 0);
   assert.deepEqual(data.books, ["book"]);
   state.unlockedModes.push("HISTORY");
   await context.openStudyBook("book");
-  assert.match(markup, /book-reader/);
-  assert.match(content.innerHTML, /Conteúdo/);
+  assert.equal(state.screen, "ebook");
+  assert.match(app.innerHTML, /<nav class="top-nav"><\/nav>/);
+  assert.match(app.innerHTML, /ebookFontIncrease/);
+  assert.doesNotMatch(app.innerHTML, /modal-backdrop/);
+  assert.equal(requestedPath, "ebooks/01-josue.md");
+  assert.match(content.innerHTML, /<h2>Introdução<\/h2>/);
+  assert.match(content.innerHTML, /<strong>em destaque<\/strong>/);
+  assert.match(content.innerHTML, /&lt;script&gt;não executável&lt;\/script&gt;/);
+  assert.equal(nodes["#ebookTitle"].textContent, "Josué");
+  assert.equal(content["aria-busy"], "false");
   assert.equal(requests, 1);
+  assert.equal(bindCount, 1);
+  handlers["#ebookFontIncrease"]();
+  assert.equal(nodes["#ebookFontSize"].textContent, "20 px");
+  assert.equal(content.style["--ebook-font-size"], "20px");
+  handlers["#ebookThemeToggle"]();
+  assert.equal(reader.isDark, true);
+  assert.equal(nodes["#ebookThemeToggle"].textContent, "Modo claro");
+  assert.equal(nodes["#ebookThemeToggle"]["aria-pressed"], "true");
+  handlers["#ebookThemeToggle"]();
+  assert.equal(reader.isDark, false);
+  assert.equal(nodes["#ebookThemeToggle"].textContent, "Modo escuro");
+  handlers["#ebookBack"]();
+  assert.equal(libraryReturns, 1);
 });
 
 test("desbloqueio informa saldo insuficiente e aceita o saldo exato", () => {

@@ -1,0 +1,68 @@
+---
+titulo: "Naum"
+livro: "Naum"
+ordem: 34
+testamento: 1
+testamento_nome: "Antigo Testamento"
+secao: 5
+secao_nome: "Profetas Menores"
+capitulos: 3
+idioma: "pt-BR"
+versao_biblica: "Nova Almeida Atualizada"
+fonte_introducao: "Comentário Bíblico Adventista (linguagem adaptada)"
+---
+
+# Naum
+
+## Introdução
+
+O título do livro é simplesmente o nome do profeta que o escreveu. Naum, em hebraico *Nachum*, significa "consolado" ou "aquele que foi consolado". O nome só aparece aqui no Antigo Testamento, embora seja parente de outros nomes conhecidos, como Neemias, "o SENHOR consolou", e Menaém, "consolador". É um nome sugestivo para um livro que anuncia o fim de uma potência opressora: para o povo esmagado pela Assíria, essa notícia era consolo.
+
+### Quem era Naum e quando ele profetizou
+
+Não sabemos nada sobre Naum além do que a sua profecia revela: ele era elcosita, isto é, natural de Elcos (Naum 1.1). A época do seu ministério pode ser estimada por uma referência dentro do livro: a queda de Nô, cidade conhecida pelos gregos como Tebas e depois como Dióspolis, destruída por Assurbanípal, rei da Assíria, em 663 a.C. (Naum 3.8). Como Naum fala dessa queda como algo já acontecido, pelo menos parte do seu ministério foi depois dessa data. Ao mesmo tempo, ele vê a queda de Nínive ainda como futura (Naum 3.7), o que sugere uma data em torno de 640 a.C.
+
+Esse detalhe torna a profecia impressionante: ela foi escrita quando a Assíria parecia estar no auge do poder e da prosperidade. No reinado de Assurbanípal, a maioria das nações da região estava subjugada pelas armas assírias ou pagava tributo. Mas, ainda antes da morte dele, o quadro começou a mudar; depois que ele morreu, por volta de 627 a.C., o império assírio se desintegrou rapidamente. Por fim, após um cerco de três meses, a própria Nínive foi capturada em 612 a.C. pelos medos e pelos babilônios, exatamente como Naum havia anunciado.
+
+### O tema central
+
+O livro tem um tema supremo: o destino que aguardava Nínive. Nesse sentido, ele complementa a mensagem de Jonas. Jonas pregou arrependimento a Nínive, e, porque os habitantes se humilharam diante de Deus, a cidade foi poupada. Com o tempo, porém, a Assíria voltou à iniquidade, e coube a Naum anunciar a sentença divina da sua destruição. A medida do orgulho, da crueldade e da idolatria de Nínive havia se enchido. Por tempo demais os reis da Assíria desafiaram o Deus do céu e a sua soberania, tratando o Criador do universo como se fosse apenas mais um entre os ídolos das nações vizinhas, como se vê no desafio lançado a Ezequias em 2 Reis 18 e 19. Esse desafio precisava cessar — se não pelo arrependimento da nação, então pela sua destruição. Isaías já havia anunciado a derrota das forças assírias em Judá; Naum vai além e prevê a queda final da própria capital do império.
+
+### Como o livro se organiza
+
+Os três capítulos seguem um caminho claro. O capítulo 1 apresenta o propósito divino de punir Nínive: o poder de Deus para castigar os ímpios e a certeza do castigo que vem. O capítulo 2 descreve a destruição que se aproxima, com o cerco, a captura e o saque da cidade. O capítulo 3 explica por que Nínive seria punida — a sua maldade —, usa a destruição de Tebas como exemplo do que a esperava e termina afirmando que a queda seria definitiva e completa, sem remédio. É um livro de juízo, mas também de alívio para quem sofria sob a opressão assíria: o Deus que julga o opressor é o mesmo que consola o oprimido.
+
+## Informações importantes
+
+### Capítulo 1: Deus tardio em irar-se e sentença contra Nínive
+
+O livro se apresenta como a sentença contra Nínive, o livro da visão de Naum, da cidade de Elcos (Naum 1.1). A cidade alvo da sentença é Nínive, e o profeta é de Elcos. Ao longo do livro, os lugares acompanham a mensagem do início ao fim: Elcos, de onde vem o profeta; Nínive, a cidade julgada; Tebas junto ao Nilo, usada como comparação no capítulo 3; e, no desfecho, os montes da Assíria, pelos quais o povo ficaria espalhado.
+
+Antes de falar da cidade, Naum fala de Deus, e apresenta um contraste importante: o SENHOR é Deus zeloso e vingador, cheio de ira contra os seus adversários, mas também é tardio em irar-se, grande em poder e jamais inocenta o culpado (Naum 1.2-3). Ira e paciência convivem: ele demora a irar-se, mas não deixa o culpado sem castigo. O seu caminho está na tormenta e no turbilhão, e as nuvens são a poeira dos seus pés (Naum 1.3). Esse Deus tardio em irar-se, que não inocenta o culpado, contrasta com o anúncio de Sofonias 1.14-15, onde o grande Dia do SENHOR está próximo e é dia de ira, de trevas e de escuridão. Naum enfatiza a paciência que não anula a justiça; Sofonias, a proximidade do dia de trevas.
+
+O poder de Deus sobre a natureza é descrito em imagens fortes: ele repreende o mar e o faz secar, seca todos os rios, e Basã e o Carmelo desfalecem, e as flores do Líbano murcham (Naum 1.4). Basã, o Carmelo e as flores do Líbano são os lugares que desfalecem e murcham diante dele. Diante da sua presença, os montes tremem, as colinas se derretem e a terra se levanta, com o mundo e todos os que nele habitam (Naum 1.5). Esse Deus que abala montes contra os inimigos é o mesmo que, em Zacarias 2.4-5, promete ser muralha de fogo ao redor de Jerusalém e glória no meio dela, quando a cidade for medida e habitada sem muros. Em Naum, ele treme os montes; em Zacarias, ele protege a cidade.
+
+Quem pode resistir à sua indignação? E, no entanto, o SENHOR é bom, fortaleza no dia da angústia, e conhece os que nele se refugiam (Naum 1.7). Para os inimigos, porém, vem a inundação que destrói o lugar de Nínive. Deus anuncia que a Assíria opressora seria exterminada, sem posteridade, e que as imagens de escultura e de fundição dos seus ídolos seriam exterminadas da casa dos seus deuses. Esse fim da Assíria se relaciona com o que Habacuque 1.6 anuncia para depois: Deus traria os caldeus, nação cruel e impetuosa, marchando pela terra como instrumento de juízo sobre Judá. Naum anuncia o fim do opressor assírio; Habacuque veria surgir outro império violento, também sob o governo de Deus. A exterminação dos ídolos em Naum também dialoga com Malaquias 1.8, onde o problema é outro: em Israel, o culto ao SENHOR era oferecido com animais cegos, coxos ou doentes. Naum extermina os ídolos da Assíria; Malaquias condena o culto defeituoso do próprio povo de Deus.
+
+Para Judá, a notícia é de libertação: Deus quebraria o jugo que pesava sobre o povo e romperia as suas correntes (Naum 1.13). Esse jugo quebrado contrasta com a situação de Ageu 1.2-4, tempos depois, quando o povo adiava a reconstrução da Casa do SENHOR enquanto morava em casas luxuosas e o templo permanecia em ruínas. Naum promete quebrar o jugo assírio; Ageu cobraria reconstruir o templo. O capítulo termina com uma imagem de festa: sobre os montes vêm os pés do mensageiro que anuncia boas-novas e paz, e Judá é chamada a celebrar as suas festas e cumprir os votos, porque o ímpio exterminado não passaria mais por ela (Naum 1.15). O mensageiro anuncia, portanto, boas-novas e paz. Esse anúncio se concretiza no capítulo seguinte, quando o destruidor avança contra Nínive. E os pés que anunciam paz encontram paralelo em Habacuque 2.3-4: em Naum, após o opressor exterminado, Judá celebra; em Habacuque, o profeta deve esperar a visão que certamente virá, e o justo viverá pela fé. Nos dois casos, o povo de Deus é chamado a confiar e a descansar.
+
+### Capítulo 2: O cerco, o saque e o covil de leões
+
+O capítulo 2 mostra o anúncio se cumprindo em cena de batalha. O destruidor avança contra Nínive, e a cidade é chamada a guardar a fortaleza, vigiar o caminho e reunir todas as forças — em vão. O SENHOR restauraria o esplendor de Jacó, que os saqueadores haviam devastado. Os atacantes chegam com escudos vermelhos e valentes vestidos de escarlate (Naum 2.3). A descrição combina cor, fogo e velocidade: escudos vermelhos, carros de guerra brilhando como fogo nas ruas e correndo furiosos como relâmpago pelas praças (Naum 2.3-4). Os heróis tropeçam na marcha, correm para o muro e preparam a cobertura.
+
+Então acontece o golpe decisivo: as comportas dos rios se abriram, e o palácio de Nínive foi destruído (Naum 2.6). A cidade-rainha é levada em cativeiro, e as suas servas gemem como pombas e batem no peito (Naum 2.7). Nínive, que era como um tanque de águas, vê o seu povo fugir; alguém grita "Parem! Parem!", mas ninguém se volta (Naum 2.8). Quem gritou foi alguém na cidade, tentando em vão conter a fuga. Vem então a ordem do saque: saqueiem a prata e o ouro, porque os tesouros da cidade não tinham fim, havia riqueza de todo tipo de objetos preciosos (Naum 2.9). Mas a sequência é rápida e triste: depois do saque de prata e ouro sem fim, restam vazio, desolação e ruína, com corações derretidos, joelhos tremendo, dores em todos os lombos e rostos pálidos (Naum 2.10). Essa queda se conecta com Sofonias 2.13-15, onde Nínive também é feita desolação e pousada de animais, cidade que dizia no coração "Eu sou, e não há outra além de mim", e que passaria a ser assobio e desprezo de quem passasse. Nos dois profetas, Nínive saqueada e vazia vira morada de animais.
+
+Naum pergunta então: onde está o covil dos leões, o lugar onde os leõezinhos se alimentavam? Nínive havia sido como um leão que arrebatava presa para os filhotes e enchia as cavernas de rapina e os covis de vítimas (Naum 2.11-12). Essa imagem se liga à abertura do capítulo 3, onde Nínive é chamada de cidade sanguinária, cheia de mentiras e de roubo, que não solta a sua presa. O leão que enchia os covis de rapina viraria cidade arruinada, sem presa. O fio dos leões também alcança Ageu 2.21-22, onde Deus promete abalar céus e terra e derrubar os carros, os cavalos e os cavaleiros dos reinos. O covil de leões de Nínive some, e Deus derrubaria também o poder militar dos reinos. Por fim, é o próprio SENHOR dos Exércitos quem declara: "Eis que eu estou contra você... queimarei os seus carros de guerra", a espada devoraria os leõezinhos, a rapina seria exterminada da terra e não se ouviria mais a voz dos embaixadores de Nínive (Naum 2.13).
+
+### Capítulo 3: Cidade sanguinária, Tebas e fim sem remédio
+
+O capítulo 3 explica o porquê de tudo: "Ai da cidade sanguinária, toda cheia de mentiras e de roubo, que não solta a sua presa!" (Naum 3.1). Nínive é chamada, portanto, de cidade sanguinária. Ouvem-se o estalo do chicote, o ruído das rodas, cavalos galopando, carros saltando e montões de mortos sem fim. Deus lançaria sobre ela imundície, a exporia à vergonha e a faria espetáculo. Todos os que a virem fugirão dela e dirão: "Nínive está destruída! Quem terá compaixão dela? Onde buscarei quem a console?" (Naum 3.7). Quem dirá isso são todos os que a virem — ninguém se ofereceria para consolar a cidade que nunca teve compaixão.
+
+Para derrubar qualquer confiança restante, Naum aponta o exemplo de Tebas, a cidade junto ao Nilo, cercada de águas, que tinha o mar por defesa e as águas por muralha (Naum 3.8). Tebas estava situada junto ao rio Nilo, protegida pelas águas. A Etiópia e o Egito eram a sua força sem limites, e Pute e Líbia eram os seus aliados (Naum 3.9) — força e aliados, respectivamente: Etiópia e Egito como força, Pute e Líbia como aliados. Mesmo assim, Tebas foi levada ao exílio e ao cativeiro: os seus filhos foram despedaçados nas esquinas, lançaram sortes sobre os seus nobres e todos os seus grandes foram acorrentados (Naum 3.10). É por isso que o exemplo enfraquece a confiança de Nínive: se Tebas, com Etiópia e Egito como força, caiu, Nínive também cairia. Há ainda um paralelo com as águas: Tebas tinha as águas por muralha e caiu; em Nínive, as comportas dos rios se abrem e o palácio é destruído. A água que protegia vira caminho de ruína. Nínive também procuraria refúgio e fortaleza contra o inimigo — sem encontrar.
+
+As fortalezas de Nínive seriam como figueiras com figos maduros, que caem na boca de quem as sacode. O povo dentro dela seria como mulheres, as portas se abririam aos inimigos e o fogo consumiria as trancas. Os negociantes da cidade, mais numerosos que as estrelas do céu, bateram asas e voaram como gafanhotos; os seus príncipes e chefes, como enxames de gafanhotos que pousam nos muros no dia frio, ao nascer do sol voariam sem deixar rastro de onde estiveram (Naum 3.16-17). Negociantes numerosos como estrelas e príncipes que voam ao nascer do sol: a riqueza e a liderança de Nínive desaparecem como gafanhotos. Esse quadro encontra paralelo em Zacarias 11.16-17, no pastor inútil que abandona o rebanho e terá o braço seco e o olho direito cego. Em Naum, negociantes e príncipes voam como gafanhotos sem rumo; em Zacarias, o pastor abandona as ovelhas. Lideranças que somem ou abandonam deixam o povo desamparado.
+
+O livro fecha sem consolo para Nínive: os pastores do rei da Assíria dormem, os nobres cochilam, e o povo está espalhado pelos montes, sem ninguém que o ajunte (Naum 3.18). Quem dormia enquanto o povo estava espalhado eram os pastores do rei da Assíria, e o povo estava espalhado pelos montes. A ferida da cidade não tem remédio, a sua chaga é incurável; todos os que ouvirem a notícia baterão palmas, porque sobre quem não passou continuamente a sua crueldade? Esse final contrasta com Malaquias 4.2: em Naum, as vítimas batem palmas pela queda da Assíria cruel; em Malaquias, para os que temem o nome do SENHOR nascerá o sol da justiça, trazendo cura nas asas, e eles sairão saltando como bezerros soltos do curral. Juízo sobre a crueldade sem fim e alegria para os tementes a Deus são duas faces da mesma justiça.
+
+---
+*Introdução elaborada a partir do Comentário Bíblico Adventista, em linguagem adaptada.*

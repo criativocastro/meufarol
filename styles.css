@@ -828,16 +828,41 @@ button { cursor: pointer; }
 .performance-row div { display:grid; gap:4px; }
 .performance-row div:last-child { text-align:right; }
 .performance-row small { color:#526579; }
-.modal.book-reader-modal { width:min(780px,100%); max-height:calc(100dvh - 40px); display:flex; padding:0; overflow:hidden; text-align:left; }
-.book-reader { display:flex; flex-direction:column; width:100%; min-height:0; }
-.book-reader-header { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:22px 26px 8px; }
-.book-reader-header span { color:#0084B8; font-size:11px; font-weight:900; letter-spacing:.1em; }
-.book-reader-header h2 { margin:2px 0 0; }
-.modal .book-reader-source { margin:0; padding:0 26px 15px; color:#64758A; font-size:12px; }
-.book-reader-content { min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:12px 26px 28px; border-top:1px solid #E5EBF1; color:#526579; line-height:1.75; }
-.book-reading-section { margin:0 auto 28px; max-width:650px; }
-.book-reading-section h3 { margin:12px 0 8px; color:#112B4A; font-family:Poppins,Inter,sans-serif; font-size:17px; }
-.modal .book-reading-section p { margin:0; color:#273E53; font-size:15px; line-height:1.8; white-space:pre-wrap; overflow-wrap:anywhere; }
+.ebook-app { background:#F1F4F8; }
+.ebook-reader-page { min-height:calc(100vh - var(--navigation-height)); padding:0 0 48px; color:#25364A; background:#F1F4F8; transition:background .18s ease,color .18s ease; }
+.ebook-toolbar { position:sticky; top:var(--navigation-height); z-index:30; display:flex; align-items:center; gap:18px; padding:14px max(20px,calc((100% - 1040px)/2)); border-bottom:1px solid #DDE4EC; background:rgba(255,255,255,.96); box-shadow:0 5px 16px rgba(8,24,45,.06); backdrop-filter:blur(10px); }
+.ebook-back,.ebook-controls button { border:1px solid #D6DFE8; border-radius:9px; padding:9px 12px; color:#18324C; background:#FFFFFF; font-weight:800; }
+.ebook-back { white-space:nowrap; }
+.ebook-back:hover,.ebook-controls button:hover { border-color:#159AC4; background:#F0FAFD; }
+.ebook-toolbar-title { min-width:0; }
+.ebook-toolbar-title span { color:#0084B8; font-size:10px; font-weight:900; letter-spacing:.12em; }
+.ebook-toolbar-title h1 { margin:2px 0 0; font-family:Poppins,Inter,sans-serif; font-size:21px; line-height:1.2; }
+.ebook-controls { display:flex; align-items:center; gap:10px; margin-left:auto; }
+.ebook-font-controls { display:flex; align-items:center; gap:6px; }
+.ebook-font-controls button { min-width:42px; }
+.ebook-font-controls span { min-width:42px; color:#526579; font-size:12px; text-align:center; }
+.ebook-source { width:min(760px,calc(100% - 36px)); margin:24px auto -12px; color:#64758A; font-size:12px; }
+.ebook-content { --ebook-font-size:18px; width:min(760px,calc(100% - 36px)); margin:24px auto 0; padding:clamp(24px,5vw,56px); border:1px solid #E5EAF0; border-radius:16px; color:#2C3948; background:#FFFFFF; box-shadow:0 12px 32px rgba(8,24,45,.07); font-family:"Charter","Iowan Old Style","Palatino Linotype","Book Antiqua",Georgia,serif; }
+.ebook-content h2,.ebook-content h3 { color:#172B43; font-family:Poppins,Inter,sans-serif; line-height:1.35; }
+.ebook-content h2 { margin:0 0 20px; font-size:23px; }
+.ebook-content h3 { margin:30px 0 12px; font-size:18px; }
+.ebook-content p,.ebook-content li { font-size:var(--ebook-font-size); line-height:1.9; overflow-wrap:anywhere; }
+.ebook-content p { margin:0 0 18px; }
+.ebook-content ul,.ebook-content ol { padding-left:1.5em; }
+.ebook-content li { margin:0 0 8px; }
+.ebook-content blockquote { margin:20px 0; padding:2px 0 2px 18px; border-left:3px solid #D8B65C; color:#526579; }
+.ebook-content hr { margin:30px 0; border:0; border-top:1px solid #DDE4EC; }
+.ebook-content code { padding:1px 5px; border-radius:4px; background:#EEF2F6; font-family:Consolas,monospace; font-size:.9em; }
+.ebook-reader-page.is-dark { color:#E5EAF0; background:#111A27; }
+.ebook-reader-page.is-dark .ebook-toolbar { border-color:#2B3747; background:rgba(20,30,44,.96); }
+.ebook-reader-page.is-dark .ebook-toolbar-title h1,.ebook-reader-page.is-dark .ebook-content h2,.ebook-reader-page.is-dark .ebook-content h3 { color:#F1F4F8; }
+.ebook-reader-page.is-dark .ebook-back,.ebook-reader-page.is-dark .ebook-controls button { border-color:#39475A; color:#E5EAF0; background:#202D3E; }
+.ebook-reader-page.is-dark .ebook-back:hover,.ebook-reader-page.is-dark .ebook-controls button:hover { border-color:#47BCE5; background:#283A50; }
+.ebook-reader-page.is-dark .ebook-font-controls span,.ebook-reader-page.is-dark .ebook-source { color:#B6C2D0; }
+.ebook-reader-page.is-dark .ebook-content { border-color:#2B3747; color:#E0E6ED; background:#192434; box-shadow:0 12px 32px rgba(0,0,0,.2); }
+.ebook-reader-page.is-dark .ebook-content blockquote { color:#BAC6D4; }
+.ebook-reader-page.is-dark .ebook-content hr { border-color:#39475A; }
+.ebook-reader-page.is-dark .ebook-content code { color:#E0E6ED; background:#28364A; }
 .trophy-won { margin:12px 18px; color:#795B09; font-weight:800; }
 
 @media (max-width: 700px) {
@@ -849,9 +874,12 @@ button { cursor: pointer; }
   .library-shelves,.library-trophies { padding:16px; }
   .bookshelf-row { grid-template-columns:repeat(auto-fit,minmax(82px,1fr)); }
   .shop-heading { flex-wrap:wrap; gap:8px; }
-  .book-reader-header { padding:18px 18px 8px; }
-  .modal .book-reader-source { padding:0 18px 12px; }
-  .book-reader-content { padding:10px 18px 22px; }
+  .ebook-toolbar { flex-wrap:wrap; gap:10px; padding:12px 14px; }
+  .ebook-toolbar-title { flex:1; }
+  .ebook-toolbar-title h1 { font-size:18px; }
+  .ebook-controls { width:100%; margin:0; justify-content:flex-end; }
+  .ebook-content { width:calc(100% - 24px); padding:22px 18px; }
+  .ebook-content h2 { font-size:20px; }
 }
 @media (max-width: 320px) {
   body { min-width:0; }
@@ -1046,7 +1074,6 @@ button { cursor: pointer; }
 }
 .modal-backdrop.below-navigation { top:var(--navigation-height); }
 .below-navigation .modal { max-height:calc(100dvh - var(--navigation-height) - 40px); overflow-y:auto; }
-.below-navigation .modal.book-reader-modal { overflow:hidden; }
 .account-flow-backdrop { align-items:start; overflow-y:auto; }
 .account-flow-backdrop .modal { max-height:calc(100dvh - 40px); overflow-y:auto; margin:auto 0; }
 .modal { width:min(620px,100%); border:0; border-radius:18px; background:#FFFFFF; color:#08182D; box-shadow:0 30px 80px rgba(8,24,45,.28); padding:28px; text-align:center; }

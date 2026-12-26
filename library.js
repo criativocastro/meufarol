@@ -60,8 +60,6 @@ const paintings = [
   { id:"garden", name:"O jardim vazio", icon:"🌅", price:225000, color:"#ac7661" }
 ];
 
-let bookIntroductions;
-
 const trophyLevels = [
   { name:"Bronze", color:"bronze", previous:"Fácil", image:"Trofeu-Bronze.svg" },
   { name:"Prata", color:"silver", previous:"Moderado", image:"Trofeu-Prata.svg" },
@@ -223,48 +221,178 @@ async function openStudyBook(bookId) {
     document.querySelector("#closeLockedBook").addEventListener("click", closeModal);
     return;
   }
-  showModal(`
-    <div class="book-reader" role="dialog" aria-modal="true" aria-labelledby="bookTitle">
-      <header class="book-reader-header">
-        <div><span>LEITURA</span><h2 id="bookTitle">${escapeHtml(book.name)}</h2></div>
-        <button class="shop-close" id="closeBook" aria-label="Fechar leitura">×</button>
-      </header>
-      <p class="book-reader-source">Fonte: Baseado no Comentário Bíblico Andrews</p>
-      <div class="book-reader-content" id="bookContent" aria-live="polite">Carregando leitura...</div>
-    </div>
-  `);
-  const content = document.querySelector("#bookContent");
-  content.closest(".modal").classList.add("book-reader-modal");
-  document.querySelector("#closeBook").addEventListener("click", closeModal);
-  try {
-    if (!bookIntroductions) {
-      const response = await fetch("book-summaries.json");
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const introductions = await response.json();
-      if (!introductions || typeof introductions !== "object" || Array.isArray(introductions)) {
-        throw new Error("Formato de leituras inválido");
-      }
-      bookIntroductions = introductions;
-    }
-    if (!content.isConnected) return;
-    const sections = bookIntroductions[book.name];
-    if (!Array.isArray(sections) || !sections.length) {
-      content.textContent = "Não há leitura disponível para este livro no arquivo fornecido.";
-      return;
-    }
-    if (sections.some(section => !section || typeof section.title !== "string" || typeof section.text !== "string")) {
-      throw new Error(`Leitura inválida: ${book.name}`);
-    }
-    content.innerHTML = sections.map(section => `
-      <section class="book-reading-section">
-        <h3>${escapeHtml(section.title)}</h3>
-        <p>${escapeHtml(section.text)}</p>
+  state.screen = "ebook";
+  app.innerHTML = `
+    <main class="library-app ebook-app">
+      ${topNavMarkup("library")}
+      <section class="ebook-reader-page" id="ebookReader">
+        <header class="ebook-toolbar">
+          <button class="ebook-back" id="ebookBack" type="button">← Biblioteca</button>
+          <div class="ebook-toolbar-title">
+            <span>LEITURA</span>
+            <h1 id="ebookTitle">${escapeHtml(book.name)}</h1>
+          </div>
+          <div class="ebook-controls" aria-label="Controles de leitura">
+            <div class="ebook-font-controls" aria-label="Tamanho da fonte">
+              <button id="ebookFontDecrease" type="button" aria-label="Diminuir tamanho da fonte">A−</button>
+              <span id="ebookFontSize" aria-live="polite">18 px</span>
+              <button id="ebookFontIncrease" type="button" aria-label="Aumentar tamanho da fonte">A+</button>
+            </div>
+            <button id="ebookThemeToggle" type="button" aria-pressed="false">Modo escuro</button>
+          </div>
+        </header>
+        <p class="ebook-source" id="ebookSource"></p>
+        <article class="ebook-content" id="ebookContent" aria-busy="true">
+          <p>Carregando leitura...</p>
+        </article>
       </section>
-    `).join("");
+    </main>
+  `;
+  bindTopNav();
+  const content = document.querySelector("#ebookContent");
+  const reader = document.querySelector("#ebookReader");
+  const fontSizeLabel = document.querySelector("#ebookFontSize");
+  const themeToggle = document.querySelector("#ebookThemeToggle");
+  let fontSize = 18;
+
+  document.querySelector("#ebookBack").addEventListener("click", () => renderLibrary());
+  document.querySelector("#ebookFontDecrease").addEventListener("click", () => {
+    fontSize = Math.max(14, fontSize - 2);
+    content.style.setProperty("--ebook-font-size", `${fontSize}px`);
+    fontSizeLabel.textContent = `${fontSize} px`;
+  });
+  document.querySelector("#ebookFontIncrease").addEventListener("click", () => {
+    fontSize = Math.min(28, fontSize + 2);
+    content.style.setProperty("--ebook-font-size", `${fontSize}px`);
+    fontSizeLabel.textContent = `${fontSize} px`;
+  });
+  themeToggle.addEventListener("click", () => {
+    const isDark = reader.classList.toggle("is-dark");
+    themeToggle.textContent = isDark ? "Modo claro" : "Modo escuro";
+    themeToggle.setAttribute("aria-pressed", String(isDark));
+  });
+
+  try {
+    const response = await fetch(ebookFilePath(book));
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const ebook = parseEbookMarkdown(await response.text(), book);
+    if (!content.isConnected) return;
+    document.querySelector("#ebookTitle").textContent = ebook.metadata.titulo;
+    document.querySelector("#ebookSource").textContent =
+      `${ebook.metadata.capitulos} capítulos · ${ebook.metadata.versao_biblica}`;
+    content.innerHTML = renderEbookMarkdown(ebook.body);
+    content.setAttribute("aria-busy", "false");
   } catch (error) {
     if (!content.isConnected) return;
-    bookIntroductions = undefined;
-    console.error("Não foi possível carregar as leituras dos livros:", error);
-    content.textContent = "Não foi possível carregar a leitura. Verifique se o servidor local está ativo e tente abrir o livro novamente.";
+    console.error(`Não foi possível carregar o ebook de ${book.name}:`, error);
+    content.textContent = "Não foi possível carregar este ebook. Verifique se o servidor está ativo e tente novamente.";
+    content.setAttribute("aria-busy", "false");
   }
+}
+
+function ebookFilePath(book) {
+  const order = bibleBooks.findIndex(item => item.id === book.id) + 1;
+  if (order < 1) throw new Error(`Livro não encontrado no catálogo: ${book.name}.`);
+  const slugOverrides = {
+    "Atos":"atos-dos-apostolos",
+    "Cantares":"cantares-de-salomao",
+    "Lamentações":"lamentacoes-de-jeremias"
+  };
+  const slug = slugOverrides[book.name] || book.name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
+  return `ebooks/${String(order).padStart(2, "0")}-${slug}.md`;
+}
+
+function parseEbookMarkdown(source, book) {
+  const match = String(source).match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)([\s\S]*)$/);
+  if (!match) throw new Error(`Frontmatter ausente no ebook de ${book.name}.`);
+  const metadata = {};
+  for (const line of match[1].split(/\r?\n/)) {
+    const separator = line.indexOf(":");
+    if (separator < 0) continue;
+    const key = line.slice(0, separator).trim();
+    const rawValue = line.slice(separator + 1).trim();
+    const quotedValue = rawValue.match(/^"(.*)"$/);
+    const value = quotedValue ? quotedValue[1] : rawValue;
+    metadata[key] = /^\d+$/.test(value) ? Number(value) : value;
+  }
+  const order = bibleBooks.findIndex(item => item.id === book.id) + 1;
+  const expectedNames = {
+    "Atos":"Atos dos Apóstolos",
+    "Cantares":"Cantares de Salomão",
+    "Lamentações":"Lamentações de Jeremias"
+  };
+  const expectedName = expectedNames[book.name] || book.name;
+  if (metadata.ordem !== order || metadata.livro !== expectedName ||
+      metadata.capitulos !== book.chapters || metadata.idioma !== "pt-BR" ||
+      typeof metadata.titulo !== "string") {
+    throw new Error(`Metadados incompatíveis no ebook de ${book.name}.`);
+  }
+  const body = match[2].replace(/^\s*#\s+[^\r\n]*\r?\n+/, "").trim();
+  if (!body) throw new Error(`Conteúdo vazio no ebook de ${book.name}.`);
+  return { metadata, body };
+}
+
+function renderEbookMarkdown(markdown) {
+  const output = [];
+  let paragraph = [];
+  let listType = "";
+  const closeList = () => {
+    if (listType) output.push(`</${listType}>`);
+    listType = "";
+  };
+  const flushParagraph = () => {
+    if (paragraph.length) output.push(`<p>${renderEbookInline(paragraph.join(" "))}</p>`);
+    paragraph = [];
+  };
+  for (const line of markdown.replace(/\r\n?/g, "\n").split("\n")) {
+    const heading = line.match(/^(#{1,3})\s+(.+)$/);
+    const listItem = line.match(/^\s*(?:[-*+]\s+|\d+\.\s+)(.+)$/);
+    const quote = line.match(/^\s*>\s?(.*)$/);
+    if (heading) {
+      flushParagraph();
+      closeList();
+      const level = heading[1].length;
+      output.push(`<h${level}>${renderEbookInline(heading[2])}</h${level}>`);
+    } else if (listItem) {
+      flushParagraph();
+      const nextType = /^\s*\d+\.\s+/.test(line) ? "ol" : "ul";
+      if (listType !== nextType) {
+        closeList();
+        output.push(`<${nextType}>`);
+        listType = nextType;
+      }
+      output.push(`<li>${renderEbookInline(listItem[1])}</li>`);
+    } else if (quote) {
+      flushParagraph();
+      closeList();
+      output.push(`<blockquote><p>${renderEbookInline(quote[1])}</p></blockquote>`);
+    } else if (/^\s*---+\s*$/.test(line)) {
+      flushParagraph();
+      closeList();
+      output.push("<hr>");
+    } else if (!line.trim()) {
+      flushParagraph();
+      closeList();
+    } else {
+      closeList();
+      paragraph.push(line.trim());
+    }
+  }
+  flushParagraph();
+  closeList();
+  return output.join("\n");
+}
+
+function renderEbookInline(text) {
+  return escapeHtml(text)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/__(.+?)__/g, "<strong>$1</strong>")
+    .replace(/\*(.+?)\*/g, "<em>$1</em>")
+    .replace(/_(.+?)_/g, "<em>$1</em>");
 }
