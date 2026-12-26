@@ -12,7 +12,7 @@ Depois abra http://127.0.0.1:3000
 
 ## Supabase (contas e salas na nuvem)
 
-**Status de produção:** a migração da economia foi aplicada e esta versão já foi publicada na Vercel. O domínio principal abriu a tela de login; valide os fluxos reais antes de considerar a homologação final. Não execute o SQL novamente.
+**Status de produção:** a migração da economia foi aplicada e esta versão já foi publicada na Vercel. O Supabase Auth está configurado com `https://meufarol.vercel.app` como **Site URL** e permite redirecionamentos para a produção e para `http://127.0.0.1:3000/**` em desenvolvimento. O domínio principal abre a tela de login; valide os fluxos reais antes de considerar a homologação final. Não execute o SQL novamente.
 
 A migração foi testada em um projeto Supabase de homologação com uma cópia parcial dos dados. Testes autenticados da API cobriram ganhos, compras, personagem e partidas Desafiar com dois jogadores, inclusive cobrança de taxa e pagamento de prêmio. Na interface, foram testados cadastro, ganho no quiz, compras de seção e livro, personalização inicial e paga, persistência após recarga e recusa de compra sem saldo. Também foram testados criação, início, respostas e resultado de uma partida Desafiar pela interface, com o segundo jogador controlado pela API. Uma restauração local e isolada do recorte de jogo do backup em PostgreSQL 18 passou, sem importar credenciais de usuários; isso não comprova a restauração integral do Supabase. A recuperação integral de Auth, Storage e configurações do projeto permanece pendente para futuras operações de recuperação.
 
