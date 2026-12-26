@@ -12,7 +12,7 @@ Depois abra http://127.0.0.1:3000
 
 ## Supabase (contas e salas na nuvem)
 
-**Status de produção:** a migração da economia foi aplicada e esta versão já foi publicada na Vercel. O Supabase Auth está configurado com `https://meufarol.vercel.app` como **Site URL** e permite redirecionamentos para a produção e para `http://127.0.0.1:3000/**` em desenvolvimento. O domínio principal abre a tela de login; valide os fluxos reais antes de considerar a homologação final. Não execute o SQL novamente.
+**Status de produção:** a migração da economia foi aplicada e esta versão já foi publicada na Vercel. O domínio canônico é `https://www.bibliaplay.app` (o endereço sem `www` redireciona para ele). O Supabase Auth usa esse endereço como **Site URL** e permite redirecionamentos para `https://www.bibliaplay.app/**`, `https://meufarol.vercel.app/**` e `http://127.0.0.1:3000/**`. Valide os fluxos reais antes de considerar a homologação final. Não execute o SQL novamente.
 
 A migração foi testada em um projeto Supabase de homologação com uma cópia parcial dos dados. Testes autenticados da API cobriram ganhos, compras, personagem e partidas Desafiar com dois jogadores, inclusive cobrança de taxa e pagamento de prêmio. Na interface, foram testados cadastro, ganho no quiz, compras de seção e livro, personalização inicial e paga, persistência após recarga e recusa de compra sem saldo. Também foram testados criação, início, respostas e resultado de uma partida Desafiar pela interface, com o segundo jogador controlado pela API. Uma restauração local e isolada do recorte de jogo do backup em PostgreSQL 18 passou, sem importar credenciais de usuários; isso não comprova a restauração integral do Supabase. A recuperação integral de Auth, Storage e configurações do projeto permanece pendente para futuras operações de recuperação.
 
@@ -44,7 +44,7 @@ O servidor `node server.js` atende apenas este computador. Para jogar pela inter
 
 1. Confira [supabase-config.js](supabase-config.js) e envie o projeto ao GitHub.
 2. Em [vercel.com/new](https://vercel.com/new), importe o repositório e clique em **Deploy**, sem alterar as opções: [vercel.json](vercel.json) já define o build.
-3. No Supabase, em **Authentication → URL Configuration**, troque **Site URL** pelo endereço gerado pela Vercel e mantenha `http://127.0.0.1:3000/**` em **Redirect URLs** para continuar testando no computador.
+3. No Supabase, em **Authentication → URL Configuration**, use o domínio público canônico como **Site URL**, inclua o domínio público e, se necessário, o endereço da Vercel em **Redirect URLs**, e mantenha `http://127.0.0.1:3000/**` para continuar testando no computador. Atualmente, o domínio canônico é `https://www.bibliaplay.app`.
 
 Cada novo `git push` atualiza o site. O build ([scripts/build-vercel.js](scripts/build-vercel.js)) publica em `dist/` apenas o que o navegador usa e gera as listas de peças do personagem. O Estúdio de Personagens não é publicado, pois precisa gravar arquivos: use-o localmente e envie as peças novas com `git push`. Um arquivo novo carregado pela página precisa ser incluído em `publicFiles` no script de build.
 
