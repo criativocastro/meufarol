@@ -12,7 +12,7 @@ Depois abra http://127.0.0.1:3000
 
 ## Supabase (contas e salas na nuvem)
 
-**Status de produção:** a migração da economia já foi aplicada ao projeto principal do Supabase; a publicação desta versão do aplicativo está pendente. Não execute o SQL novamente. Mantenha o acesso ao jogo suspenso até a versão compatível ser publicada e verificada.
+**Status de produção:** a migração da economia foi aplicada e esta versão já foi publicada na Vercel. O domínio principal abriu a tela de login; valide os fluxos reais antes de considerar a homologação final. Não execute o SQL novamente.
 
 A migração foi testada em um projeto Supabase de homologação com uma cópia parcial dos dados. Testes autenticados da API cobriram ganhos, compras, personagem e partidas Desafiar com dois jogadores, inclusive cobrança de taxa e pagamento de prêmio. Na interface, foram testados cadastro, ganho no quiz, compras de seção e livro, personalização inicial e paga, persistência após recarga e recusa de compra sem saldo. Também foram testados criação, início, respostas e resultado de uma partida Desafiar pela interface, com o segundo jogador controlado pela API. Uma restauração local e isolada do recorte de jogo do backup em PostgreSQL 18 passou, sem importar credenciais de usuários; isso não comprova a restauração integral do Supabase. A recuperação integral de Auth, Storage e configurações do projeto permanece pendente para futuras operações de recuperação.
 
@@ -24,7 +24,7 @@ Procedimento de referência para futuras alterações no esquema:
 2. Confira os catálogos com `node scripts\generate-quiz-catalog.js --check` e `node scripts\generate-character-catalog.js --check`. Caso estejam desatualizados, gere-os sem `--check` e revise as alterações.
 3. Gere o SQL único com `node scripts\build-economy-deployment.js | Out-File -Encoding utf8 "$env:TEMP\meu-farol-economia.sql"`. Execute esse arquivo inteiro no SQL Editor do projeto de homologação; não execute o esquema e a migração separadamente. A transação reverte ambos se houver erro.
 4. No ambiente de homologação, publique esta versão e teste com contas reais: login, ganhos no quiz, compras, personagem e uma sala Desafiar com pelo menos dois jogadores. Confirme a preservação de perfis, troféus e histórico e o reset autorizado de saldos, livros, seções e salas antigas.
-5. Antes de futuras mudanças destrutivas, valide a homologação, programe uma janela de manutenção, confirme um novo backup restaurável e publique o app compatível imediatamente após a migração. Para esta versão, a migração já foi aplicada em produção: publique o app, atualize as abas e repita os testes antes de liberar o acesso.
+5. Antes de futuras mudanças destrutivas, valide a homologação, programe uma janela de manutenção, confirme um novo backup restaurável e publique o app compatível imediatamente após a migração. Para esta versão, a migração e a publicação já ocorreram; atualize as abas e repita os testes reais.
 
 Com `supabase-config.js` em branco, o jogo funciona somente neste navegador, como descrito nas demais seções. Preenchido, passa a usar contas do Supabase Auth, progresso salvo na nuvem, ranking entre contas reais e salas do Desafiar compartilhadas pela internet. Contas e progresso começam do zero; os dados locais não são apagados nem importados.
 
