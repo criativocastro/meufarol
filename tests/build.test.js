@@ -19,6 +19,9 @@ test("o site publicado tem tudo o que a página carrega e nada do servidor", asy
   for (const asset of [...assets, "book-summaries.json", ...rewrites.map(rule => rule.destination)]) {
     assert(exists(asset), `Faltou ${asset}`);
   }
+  const questionFiles = fs.readdirSync(path.join(output, "banco-perguntas")).filter(file => file.endsWith(".json"));
+  assert.equal(questionFiles.length, 9);
+  assert(exists(path.join("banco-perguntas", "README.md")));
   const parts = JSON.parse(fs.readFileSync(path.join(output, "dados", "arquivos-male.json"), "utf8"));
   assert(parts.length > 0);
   for (const part of parts) assert(exists(decodeURIComponent(part.url.split("?")[0])), `Faltou ${part.url}`);

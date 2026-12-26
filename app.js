@@ -14,6 +14,28 @@ const modes = [
   { name: "Cartas Gerais", value: "GENERAL", testament: "NT", books: ["Hebreus","Tiago","1 Pedro","2 Pedro","1 João","2 João","3 João","Judas"], hintCharacter: { name:"Diótrefes", icon:"👨‍🦲" } },
   { name: "Apocalipse", value: "REVELATION", testament: "NT", books: ["Apocalipse"], hintCharacter: { name:"Antipas", icon:"🧑" } }
 ];
+const questionBankFiles = [
+  "secao-1-pentateuco.json",
+  "secao-2-livros-historicos.json",
+  "secao-3-livros-poeticos.json",
+  "secao-4-profetas-maiores.json",
+  "secao-5-profetas-menores.json",
+  "secao-6-evangelhos-e-atos.json",
+  "secao-7-cartas-paulinas.json",
+  "secao-8-cartas-gerais.json",
+  "secao-9-apocalipse.json"
+];
+const questionSectionModes = [
+  "PENTATEUCH","HISTORY","POETRY","MAJOR","MINOR",
+  "GOSPEL_ACTS","PAULINE","GENERAL","REVELATION"
+];
+const questionBookAliases = {
+  "Atos dos Apóstolos":"Atos",
+  "Cantares de Salomão":"Cantares",
+  "Lamentações de Jeremias":"Lamentações"
+};
+const loadedQuestionSections = new Map();
+const questionSectionLoads = new Map();
 
 const defaultDistrictUnits = {
   church: "Uniaene",
@@ -73,7 +95,7 @@ const eliminationWeights = [
   [40, 50, 9, 1]
 ];
 
-const questions = [
+let questions = [
   q("Quem construiu uma arca por ordem de Deus?", ["Moisés","Abraão","Noé","Josué"], "C", 1, "AT", "Gênesis", "Gênesis 6:13-22", "Deus chamou Noé para construir a arca antes do dilúvio."),
   q("Quem liderou o povo de Israel na travessia do Mar Vermelho?", ["Josué","Moisés","Elias","Davi"], "B", 1, "AT", "Êxodo", "Êxodo 14:21", "Moisés levantou o seu cajado e o mar se abriu."),
   q("Quem nasceu em Belém e se tornou rei de Israel?", ["Salomão","Sansão","Davi","Saul"], "C", 1, "AT", "1 Samuel", "1 Samuel 16:1-13", "Davi foi ungido por Samuel e depois tornou-se rei."),
@@ -1475,6 +1497,83 @@ function editPlayerName() {
   });
 }
 
+function normalizeQuestionRecord(record, sectionNumber) {
+  const expectedMode = questionSectionModes[sectionNumber - 1];
+  if (!expectedMode || record.secao !== sectionNumber ||
+      (record.testamento === 1 ? "AT" : "NT") !== modes.find(mode => mode.value === expectedMode).testament) {
+    throw new Error(`A pergunta ${record.id || "(sem ID)"} não corresponde à seção ${sectionNumber}.`);
+  }
+  const options = ["A","B","C","D"].map(letter => record.opcoes[letter]);
+  if (!record.id || typeof record.pergunta !== "string" || !record.pergunta.trim() ||
+      options.some(option => typeof option !== "string" || !option.trim()) ||
+      !["A","B","C","D"].includes(record.resposta) ||
+      record.dicas?.certa?.letra !== record.resposta ||
+      !["A","B","C","D"].includes(record.dicas?.errada?.letra) ||
+      record.dicas.errada.letra === record.resposta ||
+      !record.dicas.certa.personagem || !record.dicas.errada.personagem) {
+    throw new Error(`A pergunta ${record.id || "(sem ID)"} tem campos ou dicas inválidos.`);
+  }
+  return {
+    id:record.id,
+    text:record.pergunta,
+    options,
+    correct:record.resposta,
+    difficulty:record.dificuldade,
+    difficultyName:record.dificuldade_nome,
+    testament:record.testamento === 1 ? "AT" : "NT",
+    section:record.secao,
+    sectionName:record.secao_nome,
+    book:questionBookAliases[record.livro] || record.livro,
+    reference:record.referencia,
+    explanation:record.explicacao,
+    round:record.rodada,
+    correlationType:record.tipo_correlacao,
+    theme:record.tema,
+    hints:{
+      correct:{ name:record.dicas.certa.personagem, answer:record.dicas.certa.letra },
+      incorrect:{ name:record.dicas.errada.personagem, answer:record.dicas.errada.letra }
+    }
+  };
+}
+
+function questionSectionsForMode(mode) {
+  if (mode.value === "ALL") return questionBankFiles.map((_, index) => index + 1);
+  if (mode.value === "AT") return [1,2,3,4,5];
+  if (mode.value === "NT") return [6,7,8,9];
+  const sectionNumber = questionSectionModes.indexOf(mode.value) + 1;
+  if (!sectionNumber) throw new Error(`Não há banco de perguntas para o modo ${mode.value}.`);
+  return [sectionNumber];
+}
+
+function loadQuestionSection(sectionNumber) {
+  if (loadedQuestionSections.has(sectionNumber)) return Promise.resolve(loadedQuestionSections.get(sectionNumber));
+  if (questionSectionLoads.has(sectionNumber)) return questionSectionLoads.get(sectionNumber);
+  const file = questionBankFiles[sectionNumber - 1];
+  if (!file) return Promise.reject(new Error(`Seção de perguntas inválida: ${sectionNumber}.`));
+  const request = fetch(`banco-perguntas/${file}`)
+    .then(response => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return response.json();
+    })
+    .then(records => {
+      if (!Array.isArray(records)) throw new Error("O arquivo não contém uma lista de perguntas.");
+      const imported = records.map(record => normalizeQuestionRecord(record, sectionNumber));
+      loadedQuestionSections.set(sectionNumber, imported);
+      return imported;
+    })
+    .catch(error => {
+      throw new Error(`Não foi possível carregar ${file}: ${error.message}`);
+    })
+    .finally(() => questionSectionLoads.delete(sectionNumber));
+  questionSectionLoads.set(sectionNumber, request);
+  return request;
+}
+
+async function loadQuestionBank(mode) {
+  await Promise.all(questionSectionsForMode(mode).map(loadQuestionSection));
+  questions = [...loadedQuestionSections.values()].flat();
+}
+
 function questionMatchesMode(question, mode) {
   if (mode.value === "ALL") return true;
   if (mode.books) return mode.books.includes(question.book);
@@ -1484,20 +1583,68 @@ function questionMatchesMode(question, mode) {
 
 function shuffleQuestionOptions(question) {
   const correctIndex = "ABCD".indexOf(question.correct);
-  const options = question.options.map((text, index) => ({ text, correct:index === correctIndex }));
+  const options = question.options.map((text, index) => ({
+    text, originalLetter:"ABCD"[index], correct:index === correctIndex
+  }));
   for (let index = options.length - 1; index > 0; index--) {
     const swap = Math.floor(Math.random() * (index + 1));
     [options[index], options[swap]] = [options[swap], options[index]];
   }
+  const remapLetter = letter => "ABCD"[options.findIndex(option => option.originalLetter === letter)];
+  const hints = question.hints ? {
+    correct:{ ...question.hints.correct, answer:remapLetter(question.hints.correct.answer) },
+    incorrect:{ ...question.hints.incorrect, answer:remapLetter(question.hints.incorrect.answer) }
+  } : undefined;
   return {
     ...question,
     options:options.map(option => option.text),
-    correct:"ABCD"[options.findIndex(option => option.correct)]
+    correct:"ABCD"[options.findIndex(option => option.correct)],
+    ...(hints ? { hints } : {})
   };
 }
 
-function startGame(practice = false) {
+async function startGame(practice = false) {
   const mode = modes.find(item => item.value === state.mode);
+  if (!mode || state.quizBankLoading) return;
+  const screen = state.screen;
+  const request = (state.quizBankRequest || 0) + 1;
+  state.quizBankRequest = request;
+  state.quizBankLoading = true;
+  showModal(`
+    <h2>Carregando perguntas</h2>
+    <p>Estamos preparando as perguntas desta seção.</p>
+    <div class="modal-actions"><button class="modal-secondary" id="cancelQuestionLoad">Cancelar</button></div>
+  `);
+  document.querySelector("#cancelQuestionLoad").addEventListener("click", () => {
+    state.quizBankRequest++;
+    state.quizBankLoading = false;
+    closeModal();
+  });
+  try {
+    await loadQuestionBank(mode);
+  } catch (error) {
+    console.error("Erro ao carregar banco de perguntas:", error);
+    if (state.quizBankRequest === request) {
+      showModal(`
+        <h2>Não foi possível carregar as perguntas</h2>
+        <p>${escapeHtml(error.message)}</p>
+        <div class="modal-actions"><button class="modal-secondary" id="cancelQuestionRetry">Voltar</button><button class="modal-primary" id="retryQuestionLoad">Tentar novamente</button></div>
+      `);
+      document.querySelector("#cancelQuestionRetry").addEventListener("click", closeModal);
+      document.querySelector("#retryQuestionLoad").addEventListener("click", () => {
+        closeModal();
+        startGame(practice);
+      });
+    }
+    if (state.quizBankRequest === request) state.quizBankLoading = false;
+    return;
+  }
+  if (state.quizBankRequest !== request || state.screen !== screen || state.mode !== mode.value) {
+    if (state.quizBankRequest === request) state.quizBankLoading = false;
+    return;
+  }
+  state.quizBankLoading = false;
+  closeModal();
   const pools = questionLevelCounts.map((count, index) =>
     questions.filter(question => question.difficulty === index + 1 && questionMatchesMode(question, mode)));
   const missing = pools.map((pool, index) => pool.length < questionLevelCounts[index]
@@ -2151,26 +2298,31 @@ function closeHint() {
 function useHint() {
   if (state.confirmed || !state.lifelines.hint || state.level === 15) return;
   const question = state.questions[state.level];
-  const section = modes.find(mode => mode.books?.includes(question.book));
-  if (!section?.hintCharacter) {
-    showModal(`
-      <h2>Dica indisponível</h2>
-      <p>Não foi encontrada uma seção bíblica para o livro desta pergunta.</p>
-      <div class="modal-actions"><button class="modal-primary" id="closeHintError">Continuar</button></div>
-    `);
-    document.querySelector("#closeHintError").addEventListener("click", closeModal);
-    return;
+  let characters;
+  if (question.hints) {
+    characters = [question.hints.correct, question.hints.incorrect];
+  } else {
+    const section = modes.find(mode => mode.books?.includes(question.book));
+    if (!section?.hintCharacter) {
+      showModal(`
+        <h2>Dica indisponível</h2>
+        <p>Não foi encontrada uma seção bíblica para o livro desta pergunta.</p>
+        <div class="modal-actions"><button class="modal-primary" id="closeHintError">Continuar</button></div>
+      `);
+      document.querySelector("#closeHintError").addEventListener("click", closeModal);
+      return;
+    }
+    const otherSections = modes.filter(mode => mode.hintCharacter && mode !== section);
+    const otherSection = otherSections[Math.floor(Math.random() * otherSections.length)];
+    const wrongOptions = ["A","B","C","D"].filter(letter => letter !== question.correct);
+    const availableWrong = wrongOptions.filter(letter => !document.querySelector(`.option[data-letter="${letter}"]`).disabled);
+    const choices = availableWrong.length ? availableWrong : wrongOptions;
+    const wrongAnswer = choices[Math.floor(Math.random() * choices.length)];
+    characters = [
+      { name:section.hintCharacter.name, answer:question.correct },
+      { name:otherSection.hintCharacter.name, answer:wrongAnswer }
+    ];
   }
-  const otherSections = modes.filter(mode => mode.hintCharacter && mode !== section);
-  const otherSection = otherSections[Math.floor(Math.random() * otherSections.length)];
-  const wrongOptions = ["A","B","C","D"].filter(letter => letter !== question.correct);
-  const availableWrong = wrongOptions.filter(letter => !document.querySelector(`.option[data-letter="${letter}"]`).disabled);
-  const choices = availableWrong.length ? availableWrong : wrongOptions;
-  const wrongAnswer = choices[Math.floor(Math.random() * choices.length)];
-  const characters = [
-    { ...section.hintCharacter, answer:question.correct },
-    { ...otherSection.hintCharacter, answer:wrongAnswer }
-  ];
   if (Math.random() < .5) characters.reverse();
   state.lifelines.hint = false;
   document.querySelector("#hintLifeline").disabled = true;

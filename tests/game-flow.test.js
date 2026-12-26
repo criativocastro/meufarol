@@ -34,6 +34,85 @@ test("cada livro possui ícone e variação própria dentro da paleta da seção
   assert(context.appearances.every(item => item.icon && item.style.includes("--book-one:hsl(")));
 });
 
+test("importa campos, resposta e dicas dos arquivos do banco", async () => {
+  const modesCode = section("const modes = [", "const questionBankFiles = [");
+  const questionCode = section("function normalizeQuestionRecord(", "function questionMatchesMode(");
+  const context = vm.createContext({
+    modes:vm.runInNewContext(`${modesCode}\nmodes`),
+    questionBankFiles:[
+      "secao-1-pentateuco.json","secao-2-livros-historicos.json","secao-3-livros-poeticos.json",
+      "secao-4-profetas-maiores.json","secao-5-profetas-menores.json","secao-6-evangelhos-e-atos.json",
+      "secao-7-cartas-paulinas.json","secao-8-cartas-gerais.json","secao-9-apocalipse.json"
+    ],
+    questionSectionModes:["PENTATEUCH","HISTORY","POETRY","MAJOR","MINOR","GOSPEL_ACTS","PAULINE","GENERAL","REVELATION"],
+    questionBookAliases:{},
+    loadedQuestionSections:new Map(),
+    questionSectionLoads:new Map(),
+    questions:[],
+    fetch:async url => ({
+      ok:true,
+      async json() {
+        assert.equal(url, "banco-perguntas/secao-1-pentateuco.json");
+        return [{
+          id:"gen-c0001", testamento:1, secao:1, secao_nome:"Pentateuco", livro:"Gênesis",
+          dificuldade:4, dificuldade_nome:"Salomão", rodada:2,
+          tipo_correlacao:"versiculos", tema:null,
+          pergunta:"Qual alternativa está certa?",
+          opcoes:{ A:"Errada", B:"Certa", C:"Outra errada", D:"Mais uma errada" },
+          resposta:"B", referencia:"Gênesis 1.1", explicacao:"A explicação bíblica.",
+          dicas:{
+            certa:{ personagem:"Abraão", letra:"B" },
+            errada:{ personagem:"Ester", letra:"D" }
+          }
+        }];
+      }
+    })
+  });
+  vm.runInContext(questionCode, context);
+  assert.deepEqual(JSON.parse(JSON.stringify(context.questionSectionsForMode({ value:"PENTATEUCH" }))), [1]);
+  assert.deepEqual(JSON.parse(JSON.stringify(context.questionSectionsForMode({ value:"AT" }))), [1,2,3,4,5]);
+  assert.deepEqual(JSON.parse(JSON.stringify(context.questionSectionsForMode({ value:"NT" }))), [6,7,8,9]);
+  assert.deepEqual(JSON.parse(JSON.stringify(context.questionSectionsForMode({ value:"ALL" }))), [1,2,3,4,5,6,7,8,9]);
+  await context.loadQuestionBank({ value:"PENTATEUCH" });
+  const imported = JSON.parse(JSON.stringify(context.questions[0]));
+  assert.equal(imported.id, "gen-c0001");
+  assert.equal(imported.text, "Qual alternativa está certa?");
+  assert.deepEqual(imported.options, ["Errada","Certa","Outra errada","Mais uma errada"]);
+  assert.equal(imported.correct, "B");
+  assert.equal(imported.testament, "AT");
+  assert.equal(imported.section, 1);
+  assert.equal(imported.sectionName, "Pentateuco");
+  assert.equal(imported.difficultyName, "Salomão");
+  assert.equal(imported.book, "Gênesis");
+  assert.equal(imported.reference, "Gênesis 1.1");
+  assert.equal(imported.explanation, "A explicação bíblica.");
+  assert.equal(imported.round, 2);
+  assert.equal(imported.correlationType, "versiculos");
+  assert.deepEqual(imported.hints, {
+    correct:{ name:"Abraão", answer:"B" },
+    incorrect:{ name:"Ester", answer:"D" }
+  });
+});
+
+test("embaralhar alternativas atualiza também as letras das dicas", () => {
+  const context = vm.createContext({});
+  vm.runInContext(section("function shuffleQuestionOptions(", "async function startGame("), context);
+  const question = {
+    options:["Resposta errada","Resposta certa","Outra errada","Mais uma errada"],
+    correct:"B",
+    hints:{
+      correct:{ name:"Dica certa", answer:"B" },
+      incorrect:{ name:"Dica errada", answer:"D" }
+    }
+  };
+  const shuffled = context.shuffleQuestionOptions(question);
+  const letterAt = text => "ABCD"[shuffled.options.indexOf(text)];
+  assert.equal(shuffled.correct, letterAt("Resposta certa"));
+  assert.equal(shuffled.hints.correct.answer, letterAt("Resposta certa"));
+  assert.equal(shuffled.hints.incorrect.answer, letterAt("Mais uma errada"));
+  assert.notEqual(shuffled.hints.correct.answer, shuffled.hints.incorrect.answer);
+});
+
 test("nova rodada usa seleção na faixa inicial e confirmação de resposta compacta", () => {
   assert.match(source, /Nova Rodada/);
   assert.match(source, /Selecione o modo/);
@@ -468,7 +547,10 @@ test("valores da primeira, segunda e última perguntas seguem a pontuação", ()
 });
 
 test("dica mostra respostas com o personagem de amostra e fecha sem interromper o tempo", () => {
-  const question = { book:"Gênesis", correct:"A", options:["Um","Dois","Três","Quatro"] };
+  const question = {
+    book:"Gênesis", correct:"A", options:["Um","Dois","Três","Quatro"],
+    hints:{ correct:{ name:"Personagem certo", answer:"A" }, incorrect:{ name:"Personagem errado", answer:"C" } }
+  };
   const state = { level:0, confirmed:false, secondsLeft:20, questions:[question], lifelines:{ hint:true } };
   const feedback = { className:"", innerHTML:"" };
   const classes = new Set();
@@ -510,6 +592,8 @@ test("dica mostra respostas com o personagem de amostra e fecha sem interromper 
   assert.equal(classes.has("hint-open"), true);
   assert.equal(samples, 2);
   assert.match(feedback.innerHTML, /hint-character-answer[\s\S]*hint-character-avatar[\s\S]*<strong>/);
+  assert.match(feedback.innerHTML, /Personagem certo/);
+  assert.match(feedback.innerHTML, /Personagem errado/);
   assert.doesNotMatch(feedback.innerHTML, /Dica: quem está certo|O personagem da seção/);
   const replies = [...feedback.innerHTML.matchAll(/Opção: <b>([ABCD])<\/b>/g)].map(match => match[1]);
   assert.equal(replies.length, 2);

@@ -92,7 +92,7 @@ Com dois ou três jogadores, o prêmio integral vai ao primeiro; com quatro ou m
 
 ## Ajudas
 
-Cada botão Pulo pode ser usado uma vez por partida. Dica apresenta, no painel de feedback, dois personagens bíblicos que indicam letras diferentes: o personagem associado à seção do livro da pergunta dá a resposta correta. Por enquanto, ambos usam a imagem do Homem Empresário. A dica fecha em **Conclui** ou ao acionar outro botão do jogo. Eliminar gira uma roleta e remove apenas alternativas erradas. Cada uma dessas ajudas também pode ser usada uma vez por partida. O cronômetro permanece visível e continua durante a Dica; pausa somente durante a animação de Eliminar, voltando após as alternativas serem retiradas. Na última pergunta, permanece a restrição de não usar Pulo ou Dica; Eliminar está disponível.
+Cada botão Pulo pode ser usado uma vez por partida. Dica apresenta, no painel de feedback, os personagens e as letras definidos na pergunta: a dica certa acompanha a resposta e a outra indica uma opção errada. A ordem dos personagens é embaralhada, e ambos usam a imagem de amostra do Homem Empresário. A dica fecha em **Conclui** ou ao acionar outro botão do jogo. Eliminar gira uma roleta e remove apenas alternativas erradas. Cada uma dessas ajudas também pode ser usada uma vez por partida. O cronômetro permanece visível e continua durante a Dica; pausa somente durante a animação de Eliminar, voltando após as alternativas serem retiradas. Na última pergunta, permanece a restrição de não usar Pulo ou Dica; Eliminar está disponível.
 
 A barra de tempo fica vermelha quando restam menos de dez segundos. A confirmação de resposta e a confirmação de parada usam o mesmo painel de feedback acima das ajudas; Não/Continuar e Sim/Parar agora têm dimensões equivalentes às caixas de ajuda. Ao perguntar **Deseja parar?**, o cronômetro continua correndo; o painel informa os talentos ao parar ou acertar, e o tempo esgotado encerra a rodada normalmente. Os botões dessas confirmações têm a mesma altura de **Parar** e **Confirmar**.
 
@@ -100,7 +100,13 @@ A área do personagem na partida usa `Imagens/Fundo.svg` como cenário.
 
 A tela da partida mostra o valor alcançado e os resultados de acertar, parar ou errar. As cinco primeiras respostas certas rendem 1 talento cada, as cinco seguintes 2 cada, as próximas cinco 4 cada e a última 8, totalizando 43. Os ganhos são creditados à carteira a cada acerto. Ao errar ou deixar o tempo acabar, a pontuação da partida é metade do valor alcançado, arredondada para baixo; na última pergunta, é zero. Os talentos já creditados permanecem na carteira. A roleta de Eliminar mostra o resultado e retorna automaticamente à pergunta; as alternativas sorteadas são animadas antes da retomada do cronômetro.
 
-Os personagens da dica são configurados nas seções em `modes` no `app.js`. As referências usadas são: Asenate (Gênesis 41:45), Golias (1 Samuel 17:4), Bildade (Jó 2:11), Belsazar (Daniel 5:1), Habacuque (Habacuque 1:1), Zaqueu (Lucas 19:2), Filemom (Filemom 1:1), Diótrefes (3 João 1:9) e Antipas (Apocalipse 2:13).
+As dicas e seus personagens são carregados diretamente de `dicas.certa` e `dicas.errada` em cada pergunta do banco. A importação verifica que as letras correspondem à resposta certa e a uma alternativa diferente, e que os personagens não são Deus nem Jesus.
+
+## Banco de perguntas
+
+O catálogo principal usa os nove arquivos JSON de `banco-perguntas/` (18.082 perguntas). O navegador carrega sob demanda somente as seções necessárias ao modo escolhido. Cada arquivo preserva os IDs, níveis, alternativas, referência, explicação e as duas dicas com os nomes e letras indicados no JSON. A estrutura original e suas regras estão descritas em [banco-perguntas/README.md](./banco-perguntas/README.md).
+
+Para validar os arquivos e atualizar o seed de uma instalação nova e a migração de catálogo para uma instalação existente, execute `node scripts\\generate-quiz-catalog.js`; `node scripts\\generate-quiz-catalog.js --check` confere se estão sincronizados. Em instalações já existentes, aplique uma única vez [20261226_import_bible_questions.sql](./migrations/20261226_import_bible_questions.sql) no banco. Não reaplique essa migração. O build Vercel publica os JSON junto ao site.
 
 Os pesos da roleta são configurados em `eliminationWeights` no `app.js`, na ordem de 0, 1, 2 e 3 alternativas eliminadas. Para os níveis 1 a 4, as chances são, respectivamente: 25/50/20/5%, 30/50/17/3%, 36/50/12/2% e 40/50/9/1%.
 
