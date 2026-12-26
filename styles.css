@@ -1091,21 +1091,17 @@ button { cursor: pointer; }
   border:2px solid #00A8E8; border-radius:14px; background:#FFFFFF; color:#112B4A;
   box-shadow:0 8px 18px rgba(8,24,45,.22); text-align:center; line-height:1;
 }
-.answer-confirmation-actions { display:flex; flex-direction:row; justify-content:center; gap:8px; width:100%; margin-top:2px; }
+.answer-confirmation-actions { display:flex; flex-direction:row; justify-content:center; gap:8px; width:calc(100% + 28px); margin:2px -14px 0; }
 .answer-confirmation-actions button {
-  flex:0 0 clamp(54px,16vw,112px); width:clamp(54px,16vw,112px); height:var(--decision-height); border-radius:12px; padding:0 8px;
+  flex:0 0 calc((100% - 16px)/3); width:calc((100% - 16px)/3); min-width:0; height:var(--decision-height); border-radius:12px; padding:0 8px;
   font-size:13px; font-weight:900;
 }
 .answer-confirmation > strong { font-size:clamp(15px, 2.2vw, 18px); }
 .answer-confirmation > p { max-width:100%; margin:0; color:#526579; font-size:13px; line-height:1.4; }
 .answer-confirmation #cancelConfirm { border:1px solid #DDE4EC; background:#F1F4F8; color:#112B4A; }
 .answer-confirmation #answerNow { border:2px solid #FBC02D; background:#FFE082; color:#08182D; }
-.answer-confirmation #cancelStop,
-.answer-confirmation #stopNow {
-  border:1px solid rgba(255,255,255,.15);
-  background:linear-gradient(180deg,rgba(25,73,122,.98),rgba(11,43,79,.98));
-  color:#FFFFFF;
-}
+.answer-confirmation #cancelStop { border:1px solid #E6A1A1; background:#F8DADA; color:#772E2E; }
+.answer-confirmation #stopNow { border:1px solid #8FD5EC; background:#D7F2FB; color:#0D4F6A; }
 
 .cards-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:18px; }
 .gem-card {

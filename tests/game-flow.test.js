@@ -61,15 +61,86 @@ test("nova rodada usa seleção na faixa inicial e confirmação de resposta com
   assert.match(stylesSource, /\.quiz-side-panel \.stop-button \{[\s\S]*background:#FCE4E4!important/);
   assert.match(stylesSource, /@media \(hover:hover\) and \(pointer:fine\) \{[\s\S]*\.quiz-side-panel \.stop-button:hover:not\(:disabled\)[\s\S]*background:#F8CACA!important/);
   assert.match(stylesSource, /\.quiz-side-panel \.decision button \{[^}]*height:var\(--decision-height\)/);
-  assert.match(stylesSource, /\.answer-confirmation-actions button \{[\s\S]*height:var\(--decision-height\)/);
+  assert.match(stylesSource, /\.answer-confirmation-actions \{[^}]*width:calc\(100% \+ 28px\)/);
+  assert.match(stylesSource, /\.answer-confirmation-actions button \{[^}]*width:calc\(\(100% - 16px\)\/3\);[^}]*height:var\(--decision-height\)/);
   assert.match(stylesSource, /\.quiz-app\.answer-confirming \.confirm-button \{[\s\S]*opacity:\.35!important/);
   assert.match(stylesSource, /\.quiz-side-panel \.lifelines \{[\s\S]*grid-template-columns:repeat\(6,minmax\(0,1fr\)\)/);
   assert.match(stylesSource, /\.quiz-side-panel #hintLifeline \{ grid-column:2 \/ span 2; grid-row:2; \}/);
   assert.match(stylesSource, /\.quiz-side-panel #eliminateLifeline \{ grid-column:4 \/ span 2; grid-row:2; \}/);
   assert.match(stylesSource, /\.quiz-lifeline-area > \.answer-confirmation \{ grid-area:1 \/ 1; \}/);
   assert.match(stylesSource, /\.answer-confirmation #answerNow \{[^}]*background:#FFE082/);
-  assert.match(stylesSource, /\.answer-confirmation #cancelStop,[\s\S]*\.answer-confirmation #stopNow \{[\s\S]*background:linear-gradient\(180deg,rgba\(25,73,122,\.98\),rgba\(11,43,79,\.98\)\)/);
+  assert.match(stylesSource, /\.answer-confirmation #cancelStop \{[^}]*background:#F8DADA/);
+  assert.match(stylesSource, /\.answer-confirmation #stopNow \{[^}]*background:#D7F2FB/);
   assert.match(stylesSource, /\.lobby-character \{[\s\S]*height:100%; z-index:7/);
+});
+
+test("cadastro filtra União, Campo, Distrito e Igreja em sequência", () => {
+  assert.match(source, /const accountOrganizationHierarchy = \[\]/);
+  assert.match(source, /if \(!account\) bindAccountOrganizationFilters\(accountOrganizationHierarchy\)/);
+  const organizationFieldsStart = source.indexOf('<div class="account-org-fields">');
+  const organizationSelectOrder = ["accountUnion","accountField","accountDistrict","accountChurch"]
+    .map(id => source.indexOf(`id="${id}"`, organizationFieldsStart));
+  assert(organizationSelectOrder.every((position, index) => position >= 0 && (!index || position > organizationSelectOrder[index - 1])));
+  assert.match(fs.readFileSync(path.join(__dirname, "..", "cloud-account.js"), "utf8"), /organizations:readAccountOrganizations\(\)/);
+  const hierarchy = [
+    { name:"União A", fields:[
+      { name:"Campo A", districts:[{ name:"Distrito A", churches:[{ name:"Igreja A" }] }] },
+      { name:"Campo B", districts:[{ name:"Distrito B", churches:[{ name:"Igreja B" }] }] }
+    ] },
+    { name:"União B", fields:[
+      { name:"Campo C", districts:[{ name:"Distrito C", churches:[{ name:"Igreja C" }] }] }
+    ] }
+  ];
+  const makeSelect = () => ({
+    value:"",
+    disabled:false,
+    innerHTML:"",
+    handlers:{},
+    addEventListener(event, callback) { this.handlers[event] = callback; }
+  });
+  const selects = new Map([
+    ["#accountUnion", makeSelect()],
+    ["#accountField", makeSelect()],
+    ["#accountDistrict", makeSelect()],
+    ["#accountChurch", makeSelect()]
+  ]);
+  const context = vm.createContext({
+    document:{ querySelector:selector => selects.get(selector) },
+    escapeHtml:value => value
+  });
+  vm.runInContext(section("function readAccountOrganizations()", "function logoutAccount()"), context);
+  context.bindAccountOrganizationFilters(hierarchy);
+  const union = selects.get("#accountUnion");
+  const field = selects.get("#accountField");
+  const district = selects.get("#accountDistrict");
+  const church = selects.get("#accountChurch");
+
+  assert.equal(union.disabled, false);
+  assert.equal(field.disabled, true);
+  assert.equal(context.readAccountOrganizations(), null);
+  union.value = "União A";
+  union.handlers.change();
+  assert.match(field.innerHTML, /Campo A[\s\S]*Campo B/);
+  assert.equal(district.disabled, true);
+  field.value = "Campo A";
+  field.handlers.change();
+  assert.match(district.innerHTML, /Distrito A/);
+  district.value = "Distrito A";
+  district.handlers.change();
+  assert.match(church.innerHTML, /Igreja A/);
+  church.value = "Igreja A";
+  assert.deepEqual(JSON.parse(JSON.stringify(context.readAccountOrganizations())), {
+    union:"União A", field:"Campo A", district:"Distrito A", church:"Igreja A"
+  });
+
+  union.value = "União B";
+  union.handlers.change();
+  assert.match(field.innerHTML, /Campo C/);
+  assert.doesNotMatch(field.innerHTML, /Campo A/);
+  assert.equal(district.value, "");
+  assert.equal(church.value, "");
+  assert.equal(district.disabled, true);
+  assert.equal(church.disabled, true);
 });
 
 test("seleção da nova rodada começa no último modo sem abrir opções automaticamente", () => {
@@ -737,8 +808,8 @@ test("resposta e parada usam os valores anunciados", () => {
   assert.equal(confirmation.title, "Deseja parar?");
   assert.match(confirmation.detail, /Se parar = <strong>1 talento<\/strong>/);
   assert.match(confirmation.detail, /Se acertar = <strong>2 talentos<\/strong>/);
-  assert.equal(confirmation.cancelText, "Continuar");
-  assert.equal(confirmation.confirmText, "Parar agora");
+  assert.equal(confirmation.cancelText, "Não");
+  assert.equal(confirmation.confirmText, "Sim");
   handlers["#cancelStop"]();
   assert.equal(clearCount, 0);
   assert.equal(resumeCount, 0);

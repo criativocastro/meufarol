@@ -92,7 +92,7 @@ async function submitCloudAccount(isLogin) {
     const username = normalizeUsername(value("accountUsername"));
     details = {
       name:value("accountName").trim(), username, birth:value("accountBirth"), sex:value("accountSex"), email, password,
-      organizations:["accountChurch","accountDistrict","accountField","accountUnion"].some(value) ? { ...defaultDistrictUnits } : null
+      organizations:readAccountOrganizations()
     };
     if (!isValidUsername(username)) {
       document.querySelector("#accountUsernameError").textContent = "Informe um nome com 3–20 caracteres, começando por uma letra, sem espaços ou acentos.";

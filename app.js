@@ -21,6 +21,7 @@ const defaultDistrictUnits = {
   field: "Associação Bahia Sul",
   union: "União Leste Brasileira"
 };
+const accountOrganizationHierarchy = [];
 const defaultAccount = {
   name:"Jogador Padrão",
   username:"jogador",
@@ -1034,6 +1035,54 @@ function renderAccountScreen(mode = state.account ? "login" : "register") {
   openAccountFlow(mode, true);
 }
 
+function readAccountOrganizations() {
+  const organizations = {
+    union:document.querySelector("#accountUnion").value,
+    field:document.querySelector("#accountField").value,
+    district:document.querySelector("#accountDistrict").value,
+    church:document.querySelector("#accountChurch").value
+  };
+  return Object.values(organizations).some(Boolean) ? organizations : null;
+}
+
+function setAccountOrganizationOptions(select, options, placeholder, root = false) {
+  select.innerHTML = `<option value="">${placeholder}</option>${options.map(option =>
+    `<option value="${escapeHtml(option.name)}">${escapeHtml(option.name)}</option>`
+  ).join("")}`;
+  select.value = "";
+  select.disabled = !root && options.length === 0;
+}
+
+function bindAccountOrganizationFilters(hierarchy) {
+  const union = document.querySelector("#accountUnion");
+  const field = document.querySelector("#accountField");
+  const district = document.querySelector("#accountDistrict");
+  const church = document.querySelector("#accountChurch");
+  setAccountOrganizationOptions(union, hierarchy, "Selecione uma União", true);
+  setAccountOrganizationOptions(field, [], "Selecione um Campo");
+  setAccountOrganizationOptions(district, [], "Selecione um Distrito");
+  setAccountOrganizationOptions(church, [], "Selecione uma Igreja");
+
+  union.addEventListener("change", () => {
+    const selectedUnion = hierarchy.find(option => option.name === union.value);
+    setAccountOrganizationOptions(field, selectedUnion ? selectedUnion.fields : [], "Selecione um Campo");
+    setAccountOrganizationOptions(district, [], "Selecione um Distrito");
+    setAccountOrganizationOptions(church, [], "Selecione uma Igreja");
+  });
+  field.addEventListener("change", () => {
+    const selectedUnion = hierarchy.find(option => option.name === union.value);
+    const selectedField = selectedUnion?.fields.find(option => option.name === field.value);
+    setAccountOrganizationOptions(district, selectedField ? selectedField.districts : [], "Selecione um Distrito");
+    setAccountOrganizationOptions(church, [], "Selecione uma Igreja");
+  });
+  district.addEventListener("change", () => {
+    const selectedUnion = hierarchy.find(option => option.name === union.value);
+    const selectedField = selectedUnion?.fields.find(option => option.name === field.value);
+    const selectedDistrict = selectedField?.districts.find(option => option.name === district.value);
+    setAccountOrganizationOptions(church, selectedDistrict ? selectedDistrict.churches : [], "Selecione uma Igreja");
+  });
+}
+
 function logoutAccount() {
   if (cloud.enabled) {
     logoutCloudAccount();
@@ -1097,19 +1146,19 @@ function openAccountFlow(mode, asPage = false) {
           <small class="account-auth-error" id="accountAuthError" role="alert"></small>
             <div class="account-org-section">
               <strong>Vinculação comunitária <small>(opcional)</small></strong>
-              <p>Selecione qualquer unidade para vincular seu perfil à hierarquia cadastrada, ou faça isso depois pela aba Distrito.</p>
+              <p>Selecione União, Campo, Distrito e Igreja em sequência para filtrar as opções. A vinculação também pode ser feita depois pela aba Distrito.</p>
               <div class="account-org-fields">
-                <label>Igreja
-                  <select id="accountChurch"><option value="">Não informar agora</option><option value="Uniaene">Uniaene</option></select>
-                </label>
-                <label>Distrito
-                  <select id="accountDistrict"><option value="">Não informar agora</option><option value="Capoeiruçu">Capoeiruçu</option></select>
+                <label>União
+                  <select id="accountUnion"><option value="">Selecione uma União</option></select>
                 </label>
                 <label>Campo
-                  <select id="accountField"><option value="">Não informar agora</option><option value="Associação Bahia Sul">Associação Bahia Sul</option></select>
+                  <select id="accountField" disabled><option value="">Selecione um Campo</option></select>
                 </label>
-                <label>União
-                  <select id="accountUnion"><option value="">Não informar agora</option><option value="União Leste Brasileira">União Leste Brasileira</option></select>
+                <label>Distrito
+                  <select id="accountDistrict" disabled><option value="">Selecione um Distrito</option></select>
+                </label>
+                <label>Igreja
+                  <select id="accountChurch" disabled><option value="">Selecione uma Igreja</option></select>
                 </label>
               </div>
             </div>
@@ -1133,6 +1182,7 @@ function openAccountFlow(mode, asPage = false) {
   }
   document.querySelector("#registerTab")?.addEventListener("click", () => openAccountFlow("register", asPage));
   document.querySelector("#loginTab")?.addEventListener("click", () => openAccountFlow("login", asPage));
+  if (!account) bindAccountOrganizationFilters(accountOrganizationHierarchy);
 
   document.querySelector("#accountForm").addEventListener("submit", event => {
     event.preventDefault();
@@ -1172,15 +1222,14 @@ function openAccountFlow(mode, asPage = false) {
       document.querySelector("#accountUsername").focus();
       return;
     }
-    const hasOrganization = ["accountChurch","accountDistrict","accountField","accountUnion"]
-      .some(id => document.querySelector(`#${id}`).value);
+    const organizations = readAccountOrganizations();
     if (name.length < 2 || !birth || !email.includes("@") || password.length < 4) {
       document.querySelector(".account-modal").classList.add("account-error");
       return;
     }
     state.playerName = name;
     state.profile.sex = sex;
-    state.account = { name, username, birth, sex, email, password, organizations:hasOrganization ? { ...defaultDistrictUnits } : null };
+    state.account = { name, username, birth, sex, email, password, organizations };
     state.wallet = isMasterAccount(state.account) ? 500 : 0;
     state.loggedIn = true;
     gameStorage.setItem("biblia_wallet", String(state.wallet));
@@ -1962,9 +2011,9 @@ function openStopConfirmation() {
     title:"Deseja parar?",
     detail:`Se parar = <strong>${talentLabel(guaranteed)}</strong><br>Se acertar = <strong>${talentLabel(values.correct)}</strong>`,
     cancelId:"cancelStop",
-    cancelText:"Continuar",
+    cancelText:"Não",
     confirmId:"stopNow",
-    confirmText:"Parar agora",
+    confirmText:"Sim",
     onCancel() {
       closeModal();
     },
