@@ -416,7 +416,6 @@ const interfaceIcons = {
   district:'<circle cx="12" cy="7" r="3"/><path d="M6 20v-1a6 6 0 0 1 12 0v1M4 12a3 3 0 0 0-1 5m17-5a3 3 0 0 1 1 5"/>',
   character:'<circle cx="12" cy="7" r="3"/><path d="M5 21v-2a7 7 0 0 1 14 0v2M18 4v4m-2-2h4"/>',
   crown:'<path d="m3 7 4 3 5-6 5 6 4-3-2 10H5zM5 20h14"/>',
-  lighthouse:'<path d="M12 2v2M7 8h10M8 8V5h8v3M9 8 7 21h10L15 8M6 21h12M9 14h6M10 10h4M3 5l3 1M21 5l-3 1"/>',
   lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/>'
 };
 
@@ -458,9 +457,104 @@ function bindModeOptions() {
     state.mode = mode;
     document.querySelectorAll(".mode-option").forEach(option => option.classList.remove("selected"));
     button.classList.add("selected");
-    const selectedModeName = document.querySelector("#selectedModeName");
-    if (selectedModeName) selectedModeName.textContent = modes.find(item => item.value === mode).name;
+    const roundMode = document.querySelector("#roundMode");
+    if (roundMode) roundMode.value = mode;
   }));
+}
+
+function topNavMarkup(active = "") {
+  const progress = playerTrophyProgress(getLibraryData());
+  const links = [
+    ["navHome", "Início", "home", "home"],
+    ["navPerformance", "Meu Desempenho", "chart", "performance"],
+    ["navLibrary", "Biblioteca", "library", "library"],
+    ["navAchievements", "Conquistas", "trophy", "achievements"],
+    ["shopButton", "Loja", "shop", "shop"],
+    ["navDistrict", "Distrito", "district", "district"],
+    ["navChallenge", "Desafiar", "trophy", "challenge"],
+    ["navHelp", "Como jogar", "help", "help"]
+  ];
+  return `<nav class="top-nav" aria-label="Menu principal">
+    <button class="brand-lockup" id="brandHome" aria-label="BibliaPlay: voltar ao início">
+      <span class="brand-book">${interfaceIcon("library")}</span><strong>BibliaPlay</strong>
+    </button>
+    <button class="nav-menu-toggle" id="navToggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="navLinks">☰</button>
+    <div class="nav-links" id="navLinks">
+      ${links.map(([id, label, icon, key]) => `<button class="nav-link${active === key ? " active" : ""}" id="${id}"${active === key ? ' aria-current="page"' : ""} aria-label="${label}" title="${label}">${interfaceIcon(icon)}<small>${label}</small></button>`).join("")}
+    </div>
+    <div class="nav-profile">
+      <button class="language-button">PT <span>⌄</span></button>
+      <div class="nav-player">
+        <button class="avatar-button" id="profileMenuToggle" title="Opções do perfil" aria-label="Opções do perfil" aria-expanded="false" aria-controls="profileMenu">${avatarMarkup("neutral", true)}</button>
+        <span class="player-level">Nível ${progress.level}</span>
+        <div class="profile-menu" id="profileMenu" hidden>
+          <strong class="profile-menu-username">@${escapeHtml(state.account?.username || "")}</strong>
+          <button id="customizeCharacter">Personalizar personagem</button>
+          ${globalThis.MEU_FAROL_PUBLISHED ? "" : '<a id="navCharacterStudio" href="personagens.html">Estúdio de Personagens</a>'}
+          <button id="editName">Editar jogador</button>
+          <button id="logoutAccount">Sair da conta</button>
+        </div>
+      </div>
+      <button class="logout-button" id="soundToggle">${state.sound ? "Som ligado" : "Som desligado"} <span>♪</span></button>
+    </div>
+  </nav>`;
+}
+
+function bindTopNav() {
+  const profileToggle = document.querySelector("#profileMenuToggle");
+  const profileMenu = document.querySelector("#profileMenu");
+  const closeProfileMenu = () => {
+    profileMenu.hidden = true;
+    profileToggle.setAttribute("aria-expanded", "false");
+  };
+  profileToggle.addEventListener("click", () => {
+    profileMenu.hidden = !profileMenu.hidden;
+    profileToggle.setAttribute("aria-expanded", String(!profileMenu.hidden));
+  });
+  const nav = document.querySelector(".top-nav");
+  const container = nav.parentElement;
+  container.addEventListener("click", event => {
+    if (!event.target.closest(".nav-player")) closeProfileMenu();
+  });
+  container.addEventListener("keydown", event => {
+    if (event.key === "Escape" && !profileMenu.hidden) {
+      closeProfileMenu();
+      profileToggle.focus();
+    }
+  });
+  const navigate = action => () => {
+    if (state.characterEditing) {
+      state.profile = structuredClone(state.characterOriginalProfile);
+      state.characterEditing = false;
+    }
+    if (state.screen === "challenge") {
+      leaveChallengeView();
+      state.screen = "lobby";
+    }
+    closeModal();
+    action();
+  };
+  document.querySelector("#customizeCharacter").addEventListener("click", navigate(() => openCharacterCustomizer("edit")));
+  document.querySelector("#editName").addEventListener("click", navigate(editPlayerName));
+  document.querySelector("#logoutAccount").addEventListener("click", navigate(() => logoutAccount()));
+  document.querySelector("#soundToggle").addEventListener("click", toggleSound);
+  document.querySelector("#brandHome").addEventListener("click", navigate(renderLobby));
+  document.querySelector("#navHome").addEventListener("click", navigate(renderLobby));
+  document.querySelector("#navPerformance").addEventListener("click", navigate(renderPerformance));
+  document.querySelector("#navLibrary").addEventListener("click", navigate(renderLibrary));
+  document.querySelector("#navAchievements").addEventListener("click", navigate(() => {
+    renderLibrary();
+    document.querySelector("#trophyShelf").scrollIntoView({ behavior:"smooth", block:"start" });
+  }));
+  document.querySelector("#shopButton").addEventListener("click", navigate(() => openShop()));
+  document.querySelector("#navDistrict").addEventListener("click", navigate(renderDistrict));
+  document.querySelector("#navChallenge").addEventListener("click", navigate(renderChallenge));
+  document.querySelector("#navHelp").addEventListener("click", navigate(renderHelp));
+  document.querySelector("#navToggle").addEventListener("click", event => {
+    const links = document.querySelector("#navLinks");
+    links.classList.toggle("open");
+    event.currentTarget.setAttribute("aria-expanded", String(links.classList.contains("open")));
+  });
 }
 
 function renderLobby() {
@@ -474,51 +568,30 @@ function renderLobby() {
   const progress = playerTrophyProgress(getLibraryData());
   app.innerHTML = `
     <main class="dashboard-app">
-      <nav class="top-nav">
-        <button class="brand-lockup" id="brandHome" aria-label="Meu Farol">
-          <span class="brand-book">${interfaceIcon("lighthouse")}</span>
-          <strong>MEU FAROL</strong>
-        </button>
-        <button class="nav-menu-toggle" id="navToggle" aria-label="Abrir menu">☰</button>
-        <div class="nav-links" id="navLinks">
-          <button class="nav-link active" id="navHome" aria-current="page" aria-label="Início" title="Início">${interfaceIcon("home")}<small>Início</small></button>
-          <button class="nav-link" id="navPerformance" aria-label="Meu Desempenho" title="Meu Desempenho">${interfaceIcon("chart")}<small>Meu Desempenho</small></button>
-          <button class="nav-link" id="navLibrary" aria-label="Biblioteca" title="Biblioteca">${interfaceIcon("library")}<small>Biblioteca</small></button>
-          <button class="nav-link" id="navAchievements" aria-label="Conquistas" title="Conquistas">${interfaceIcon("trophy")}<small>Conquistas</small></button>
-          <button class="nav-link" id="shopButton" aria-label="Loja" title="Loja">${interfaceIcon("shop")}<small>Loja</small></button>
-          <button class="nav-link" id="navHelp" aria-label="Ajuda" title="Ajuda">${interfaceIcon("help")}<small>Ajuda</small></button>
-          <button class="nav-link" id="navDistrict" aria-label="Distrito" title="Distrito">${interfaceIcon("district")}<small>Distrito</small></button>
-          <button class="nav-link" id="navChallenge" aria-label="Desafiar" title="Desafiar">${interfaceIcon("trophy")}<small>Desafiar</small></button>
-        </div>
-        <div class="nav-profile">
-          <button class="language-button">PT <span>⌄</span></button>
-          <div class="nav-player">
-            <button class="avatar-button" id="profileMenuToggle" title="Opções do perfil" aria-label="Opções do perfil" aria-expanded="false" aria-controls="profileMenu">${avatarMarkup("neutral", true)}</button>
-            <span class="player-level">Nível ${progress.level}</span>
-            <div class="profile-menu" id="profileMenu" hidden>
-              <strong class="profile-menu-username">@${escapeHtml(state.account?.username || "")}</strong>
-              <button id="customizeCharacter">Personalizar personagem</button>
-              ${globalThis.MEU_FAROL_PUBLISHED ? "" : '<a id="navCharacterStudio" href="personagens.html">Estúdio de Personagens</a>'}
-              <button id="editName">Editar jogador</button>
-              <button id="logoutAccount">Sair da conta</button>
-            </div>
-          </div>
-          <button class="logout-button" id="soundToggle">${state.sound ? "Som ligado" : "Som desligado"} <span>♪</span></button>
-        </div>
-      </nav>
+      ${topNavMarkup("home")}
 
       <section class="dashboard">
         <div class="dashboard-hero-row">
           <article class="hero-banner">
             <div class="hero-glow" aria-hidden="true"></div>
             <div class="hero-sparkles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-            <img class="hero-lighthouse" src="Imagens/Farol.svg" alt="" aria-hidden="true">
             <div class="hero-copy">
               <span>Bem-vindo ao</span>
-              <h1>MEU FAROL</h1>
+              <h1>BibliaPlay</h1>
               <p>Teste seus conhecimentos e conquiste grandes pontuações!</p>
-              <button class="hero-start" id="startGame"><span class="play-icon">▶</span> Nova Rodada</button>
             </div>
+            <section class="round-setup" id="roundSetup" aria-labelledby="roundSetupTitle" hidden>
+              <h2 id="roundSetupTitle">Selecione o modo</h2>
+              <div class="round-setup-controls">
+                <label for="roundMode">Modo da partida</label>
+                <select id="roundMode">
+                  ${modeOptionDetails.map(([value,name]) => `<option value="${value}" ${state.mode === value ? "selected" : ""} ${state.unlockedModes.includes(value) ? "" : "disabled"}>${escapeHtml(name)}${state.unlockedModes.includes(value) ? "" : " · bloqueado"}</option>`).join("")}
+                </select>
+                <button class="round-confirm" id="confirmMode" type="button">Iniciar →</button>
+                <button class="round-cancel" id="cancelModeSelection" type="button">Cancelar</button>
+              </div>
+            </section>
+            <button class="hero-start" id="startGame" type="button" aria-expanded="false" aria-controls="roundSetup"><span class="play-icon">▶</span> Nova Rodada</button>
             <div class="lobby-character" aria-hidden="true">
               ${avatarMarkup("neutral", true)}
             </div>
@@ -566,49 +639,19 @@ function renderLobby() {
       </section>
     </main>
   `;
-  document.querySelector("#startGame").addEventListener("click", renderModeSelection);
-  const profileToggle = document.querySelector("#profileMenuToggle");
-  const profileMenu = document.querySelector("#profileMenu");
-  const closeProfileMenu = () => {
-    profileMenu.hidden = true;
-    profileToggle.setAttribute("aria-expanded", "false");
-  };
-  profileToggle.addEventListener("click", () => {
-    profileMenu.hidden = !profileMenu.hidden;
-    profileToggle.setAttribute("aria-expanded", String(!profileMenu.hidden));
+  bindTopNav();
+  document.querySelector("#startGame").addEventListener("click", openRoundSetup);
+  document.querySelector("#cancelModeSelection").addEventListener("click", closeRoundSetup);
+  document.querySelector("#confirmMode").addEventListener("click", ensurePlayerThenStart);
+  document.querySelector("#roundMode").addEventListener("change", event => {
+    const mode = event.currentTarget.value;
+    if (!state.unlockedModes.includes(mode)) return;
+    state.mode = mode;
+    document.querySelectorAll(".mode-option").forEach(option => option.classList.toggle("selected", option.dataset.mode === mode));
   });
-  document.querySelector(".dashboard-app").addEventListener("click", event => {
-    if (!event.target.closest(".nav-player")) closeProfileMenu();
-  });
-  document.querySelector(".dashboard-app").addEventListener("keydown", event => {
-    if (event.key === "Escape" && !profileMenu.hidden) {
-      closeProfileMenu();
-      profileToggle.focus();
-    }
-  });
-  document.querySelector("#customizeCharacter").addEventListener("click", () => openCharacterCustomizer("edit"));
-  document.querySelector("#editName").addEventListener("click", editPlayerName);
-  document.querySelector("#logoutAccount").addEventListener("click", () => logoutAccount());
-  document.querySelector("#soundToggle").addEventListener("click", toggleSound);
-  document.querySelector("#brandHome").addEventListener("click", renderLobby);
-  document.querySelector("#navHome").addEventListener("click", renderLobby);
-  document.querySelector("#navPerformance").addEventListener("click", () => renderPerformance());
-  document.querySelector("#navLibrary").addEventListener("click", () => renderLibrary());
-  document.querySelector("#navAchievements").addEventListener("click", () => {
-    renderLibrary();
-    document.querySelector("#trophyShelf").scrollIntoView({ behavior:"smooth", block:"start" });
-  });
-  document.querySelector("#navHelp").addEventListener("click", () => {
-    showModal('<h2>Como jogar</h2><p>Ao iniciar o quiz, escolha ou confirme o modo do jogo. Depois, responda às perguntas de dificuldade progressiva e use seus talentos para desbloqueios e itens da biblioteca.</p><div class="modal-actions"><button class="modal-primary" id="closeHelp">Fechar</button></div>');
-    document.querySelector("#closeHelp").addEventListener("click", closeModal);
-  });
-  document.querySelector("#navDistrict").addEventListener("click", renderDistrict);
-  document.querySelector("#navChallenge").addEventListener("click", () => renderChallenge());
   document.querySelector("#rankingButton").addEventListener("click", () => renderDistrict());
   document.querySelector("#outfitCollection").addEventListener("click", () => openCharacterCustomizer("edit"));
   document.querySelector("#viewAll").addEventListener("click", () => renderPerformance());
-  document.querySelector("#navToggle").addEventListener("click", () => document.querySelector("#navLinks").classList.toggle("open"));
-  document.querySelector("#shopButton")?.addEventListener("click", () => openShop());
   bindModeOptions();
   playOpening();
 }
@@ -690,13 +733,10 @@ function renderDistrict(activeDivision = "church") {
 
   app.innerHTML = `
     <main class="dashboard-app district-app">
-      <nav class="district-nav">
-        <button class="brand-lockup" id="districtBrandHome" type="button" aria-label="Meu Farol: voltar ao início"><span class="brand-book">${interfaceIcon("lighthouse")}</span><strong>MEU FAROL</strong></button>
-        <button class="district-back" id="districtBack">← Voltar ao início</button>
-      </nav>
+      ${topNavMarkup("district")}
       <section class="district-content">
         <header class="district-heading">
-          <span>COMUNIDADE MEU FAROL</span>
+          <span>COMUNIDADE BIBLIAPLAY</span>
           <h1>Pontuação geral</h1>
           <p>Veja sua posição e acompanhe os destaques da comunidade.</p>
         </header>
@@ -800,8 +840,7 @@ function renderDistrict(activeDivision = "church") {
       </section>
     </main>
   `;
-  document.querySelector("#districtBack").addEventListener("click", renderLobby);
-  document.querySelector("#districtBrandHome").addEventListener("click", renderLobby);
+  bindTopNav();
   document.querySelector("#districtAccount")?.addEventListener("click", () => openAccountFlow());
   document.querySelector("#linkDefaultDistrict")?.addEventListener("click", linkToDefaultDistrict);
   document.querySelector("#changeDistrictLink")?.addEventListener("click", linkToDefaultDistrict);
@@ -841,69 +880,42 @@ function linkToDefaultDistrict() {
 }
 
 function renderModeSelection() {
+  renderLobby();
+  openRoundSetup();
+}
+
+function openRoundSetup() {
   state.screen = "modeSelection";
-  updateAggregateModes();
-  const selectedMode = modes.find(item => item.value === state.mode) || modes[0];
-  app.innerHTML = `
-    <main class="dashboard-app mode-selection-app">
-      <nav class="mode-selection-nav">
-        <button class="brand-lockup" id="modeBrandHome" type="button" aria-label="Meu Farol: voltar ao início"><span class="brand-book">${interfaceIcon("lighthouse")}</span><strong>MEU FAROL</strong></button>
-      </nav>
-      <section class="mode-selection-content">
-        <header class="mode-selection-heading">
-          <h1>Selecione o modo</h1>
-        </header>
-        <div class="mode-selection-toolbar">
-          <button class="mode-selection-cancel" id="cancelModeSelection">Voltar</button>
-          <button class="mode-selection-current" id="selectedModeButton" type="button" aria-expanded="false" aria-controls="modeSelectionPopover">
-            <small>Modo selecionado</small>
-            <strong id="selectedModeName">${escapeHtml(selectedMode.name)}</strong>
-            <span aria-hidden="true">⌄</span>
-          </button>
-          <div class="mode-selection-popover" id="modeSelectionPopover" hidden>
-            ${modeOptionDetails.map(([value,name,description,icon]) => `
-              <button type="button" class="mode-dropdown-option ${state.mode === value ? "selected" : ""} ${state.unlockedModes.includes(value) ? "" : "locked"}" data-dropdown-mode="${value}">
-                <span class="mode-icon">${icon}</span>
-                <span><strong>${name}</strong><small>${description}</small></span>
-                <i aria-hidden="true">${state.unlockedModes.includes(value) ? "✓" : interfaceIcon("lock")}</i>
-              </button>
-            `).join("")}
-          </div>
-          <button class="mode-selection-confirm" id="confirmMode">Iniciar <span>→</span></button>
-        </div>
-        <div class="mode-selection-grid">
-          ${modeOptionsMarkup()}
-        </div>
-      </section>
-    </main>
-  `;
-  document.querySelector("#cancelModeSelection").addEventListener("click", renderLobby);
-  document.querySelector("#modeBrandHome").addEventListener("click", renderLobby);
-  document.querySelector("#confirmMode").addEventListener("click", ensurePlayerThenStart);
-  const selectedModeButton = document.querySelector("#selectedModeButton");
-  const modeSelectionPopover = document.querySelector("#modeSelectionPopover");
-  selectedModeButton.addEventListener("click", () => {
-    const opening = modeSelectionPopover.hidden;
-    modeSelectionPopover.hidden = !opening;
-    selectedModeButton.setAttribute("aria-expanded", String(opening));
-  });
-  document.querySelectorAll(".mode-dropdown-option").forEach(button => button.addEventListener("click", () => {
-    const mode = button.dataset.dropdownMode;
-    if (!state.unlockedModes.includes(mode)) {
-      unlockMode(mode);
-      return;
-    }
-    state.mode = mode;
-    document.querySelector("#selectedModeName").textContent = modes.find(item => item.value === mode).name;
-    document.querySelectorAll(".mode-dropdown-option").forEach(option => option.classList.remove("selected"));
-    button.classList.add("selected");
-    document.querySelectorAll(".mode-selection-grid .mode-option").forEach(option => {
-      option.classList.toggle("selected", option.dataset.mode === mode);
-    });
-    modeSelectionPopover.hidden = true;
-    selectedModeButton.setAttribute("aria-expanded", "false");
-  }));
-  bindModeOptions();
+  document.querySelector("#roundSetup").hidden = false;
+  document.querySelector("#startGame").setAttribute("aria-expanded", "true");
+  document.querySelector("#roundMode").focus();
+}
+
+function closeRoundSetup() {
+  state.screen = "lobby";
+  document.querySelector("#roundSetup").hidden = true;
+  const start = document.querySelector("#startGame");
+  start.setAttribute("aria-expanded", "false");
+  start.focus();
+}
+
+function renderHelp() {
+  state.screen = "help";
+  app.innerHTML = `<main class="dashboard-app">
+    ${topNavMarkup("help")}
+    <section class="navigation-page help-page">
+      <header><span>GUIA DO JOGADOR</span><h1>Como jogar</h1><p>Abra um tópico para conhecer o BibliaPlay.</p></header>
+      <div class="help-topics">
+        <details><summary>Começando uma rodada</summary><p>Na tela inicial, escolha Nova Rodada, selecione uma seção desbloqueada e clique em Iniciar. O Pentateuco está disponível no início; outras seções podem ser desbloqueadas com talentos. Se faltar uma configuração do personagem, faça-a antes de jogar.</p></details>
+        <details><summary>Perguntas e pontuação</summary><p>Uma partida completa tem 16 perguntas: cinco fáceis, cinco moderadas, cinco difíceis e uma de Salomão. Selecione uma alternativa e confirme. O cronômetro de resposta dura 30 segundos. Cada acerto concede talentos; parar encerra a rodada com a pontuação alcançada. Ao errar ou deixar o tempo acabar, a pontuação cai pela metade, ou a zero na última pergunta. Os talentos já ganhos permanecem na carteira.</p></details>
+        <details><summary>Ajudas durante a partida</summary><p>Use cada um dos três pulos uma vez, uma dica e uma roleta para eliminar alternativas erradas. A dica mostra dois personagens com respostas diferentes; o personagem associado à seção indica a correta. Na última pergunta, apenas a eliminação fica disponível.</p></details>
+        <details><summary>Talentos, biblioteca e conquistas</summary><p>Use talentos para desbloquear seções e comprar livros disponíveis na loja. A biblioteca reúne os livros adquiridos e os troféus. Vencer uma seção em uma rodada válida aumenta seu progresso; o treino não concede troféu.</p></details>
+        <details><summary>Perfil, desempenho e distrito</summary><p>O avatar no menu abre a personalização e os dados do jogador. Em Meu Desempenho, consulte suas partidas; em Distrito, acompanhe o ranking da comunidade vinculada ao perfil.</p></details>
+        <details><summary>Desafiar amigos</summary><p>Com uma conta conectada, crie uma sala ou entre usando seu código. Criar uma sala custa 50 talentos; o organizador define as perguntas e uma taxa de participação. A taxa é cobrada ao iniciar e os prêmios são distribuídos conforme a classificação.</p></details>
+      </div>
+    </section>
+  </main>`;
+  bindTopNav();
 }
 
 function updateAggregateModes() {
@@ -963,8 +975,10 @@ function unlockMode(mode) {
     if (typeof cloud !== "undefined" && cloud.enabled) {
       const button = event.currentTarget;
       const cancel = document.querySelector("#cancelUnlock");
+      const nav = document.querySelector(".top-nav");
       button.disabled = true;
       cancel.disabled = true;
+      if (nav) nav.inert = true;
       operation ||= crypto.randomUUID();
       try {
         await cloud.purchaseSection(mode, operation, Math.round(cost * 100));
@@ -980,6 +994,7 @@ function unlockMode(mode) {
       } finally {
         button.disabled = false;
         cancel.disabled = false;
+        if (nav) nav.inert = false;
       }
       return;
     }
@@ -1098,7 +1113,7 @@ function openAccountFlow(mode, asPage = false) {
   if (asPage) {
     document.querySelector(".modal-backdrop")?.remove();
     app.innerHTML = `<main class="account-entry-screen"><section class="account-entry-card">
-      <span class="account-entry-brand">MEU FAROL</span>${accountMarkup}
+      <span class="account-entry-brand">BibliaPlay</span>${accountMarkup}
     </section></main>`;
   } else {
     showModal(accountMarkup);
@@ -1171,9 +1186,12 @@ function openAccountFlow(mode, asPage = false) {
 
 function openCharacterCustomizer(mode = "initial") {
   state.characterEditMode = mode;
+  state.characterEditing = true;
   state.characterOriginalProfile = structuredClone(state.profile);
   state.characterPendingProfile = structuredClone(state.profile);
   app.innerHTML = `
+    <div class="character-container">
+      ${topNavMarkup()}
     <main class="character-app">
       <section class="character-shell">
         <h1>PERSONALIZE SEU PERSONAGEM</h1>
@@ -1202,7 +1220,9 @@ function openCharacterCustomizer(mode = "initial") {
         </div>
       </section>
     </main>
+    </div>
   `;
+  bindTopNav();
   bindCharacterCustomizer();
   renderSvgOptions();
   loadSvgCatalog(state.profile.sex === "female" ? "female" : "male");
@@ -1272,6 +1292,7 @@ function renderSvgOptions() {
 function bindCharacterCustomizer() {
   let pendingOperation;
   const finishCustomization = () => {
+    state.characterEditing = false;
     state.profile = structuredClone(state.characterPendingProfile);
     gameStorage.setItem("biblia_profile", JSON.stringify(state.profile));
     state.profileConfigured = true;
@@ -1293,6 +1314,7 @@ function bindCharacterCustomizer() {
   }));
   document.querySelector("#characterBack").addEventListener("click", () => {
     state.profile = structuredClone(state.characterOriginalProfile);
+    state.characterEditing = false;
     renderLobby();
   });
   document.querySelector("#characterReady").addEventListener("click", async () => {
@@ -1337,6 +1359,8 @@ function bindCharacterCustomizer() {
         pendingOperation = { id:crypto.randomUUID(), fingerprint };
       }
       panel.inert = true;
+      const nav = document.querySelector(".top-nav");
+      nav.inert = true;
       try {
         await cloud.saveCharacter(pendingOperation.id, state.characterRevision, profile, Math.round(cost * 100));
         const economy = await refreshCloudEconomy();
@@ -1350,6 +1374,7 @@ function bindCharacterCustomizer() {
         console.error("Erro ao salvar personagem:", error);
       } finally {
         panel.inert = false;
+        nav.inert = false;
       }
       return;
     }
@@ -1540,7 +1565,7 @@ function renderGame() {
   app.innerHTML = `
     <main class="quiz-app">
       <header class="quiz-topbar">
-        <button class="quiz-brand" id="quitGame" aria-label="Meu Farol: voltar ao início"><span>${interfaceIcon("lighthouse")}</span> MEU FAROL</button>
+        <button class="quiz-brand" id="quitGame" aria-label="BibliaPlay: voltar ao início"><span>${interfaceIcon("library")}</span> BibliaPlay</button>
         <button class="quiz-back" id="quizBack">← Início</button>
         <strong class="quiz-question-count">Pergunta ${levelNumber} de 16</strong>
         <div class="quiz-talent">
@@ -2164,6 +2189,7 @@ async function finishCloudGame(reason) {
 
 function finishGame(reason) {
   clearQuestionTimer();
+  state.screen = "result";
   const ranking = getPlayerAttempts();
   const finalScore = state.score;
   const mode = modes.find(item => item.value === state.gameMode);
@@ -2201,6 +2227,7 @@ function finishGame(reason) {
     </div>`).join("");
   app.innerHTML = `
     <main class="result-app">
+      ${topNavMarkup()}
       <section class="result-summary">
         <div class="result-player">
           <span class="result-avatar large" aria-label="Seu personagem">${avatarMarkup("neutral", true)}</span>
@@ -2221,6 +2248,7 @@ function finishGame(reason) {
       </section>
     </main>
   `;
+  bindTopNav();
   document.querySelector("#resultHome").addEventListener("click", () => {
     state.screen = "lobby";
     renderLobby();
@@ -2240,6 +2268,7 @@ function showModal(content) {
   if (existing) existing.remove();
   const backdrop = document.createElement("div");
   backdrop.className = "modal-backdrop";
+  if (document.querySelector(".top-nav")) backdrop.classList.add("below-navigation");
   backdrop.innerHTML = `<div class="modal">${content}</div>`;
   document.body.appendChild(backdrop);
 }
@@ -2253,6 +2282,8 @@ function closeModal() {
 }
 
 function openShop(tab = "character") {
+  if (state.screen !== "shop") state.shopReturnScreen = state.screen;
+  state.screen = "shop";
   const characterProducts = [
     { id:"hoodie-blue", name:"Moletom Azul", category:"outfits", price:30, icon:"◈" },
     { id:"glasses", name:"Óculos dourados", category:"glasses", price:30, icon:"◎" },
@@ -2270,10 +2301,11 @@ function openShop(tab = "character") {
   const ownedProduct = product => product.category === "books" || product.category === "paintings"
     ? data[product.category].includes(product.id)
     : (state.inventory[product.category] || []).includes(product.id);
-  showModal(`
-    <div class="shop-modal">
+  app.innerHTML = `<main class="dashboard-app">
+    ${topNavMarkup("shop")}
+    <section class="navigation-page shop-modal">
       <div class="shop-heading">
-        <div><span>Loja Meu Farol</span><h2>Loja de talentos</h2></div>
+        <div><span>Loja BibliaPlay</span><h1>Loja de talentos</h1></div>
         <div class="shop-heading-actions">
           <strong class="shop-wallet">♛ ${formatTalents(state.wallet)}</strong>
           <button class="shop-customize" id="shopCustomize">Personalizar</button>
@@ -2299,16 +2331,14 @@ function openShop(tab = "character") {
           </article>`;
         }).join("")}
       </div>
-    </div>
-  `);
-  document.querySelector(".shop-modal").parentElement.classList.add("shop-dialog");
+    </section>
+  </main>`;
+  bindTopNav();
   document.querySelector("#shopClose")?.addEventListener("click", () => {
-    closeModal();
-    if (state.screen === "library") renderLibrary();
+    if (state.shopReturnScreen === "library") renderLibrary();
     else renderLobby();
   });
   document.querySelector("#shopCustomize")?.addEventListener("click", () => {
-    closeModal();
     openCharacterCustomizer("edit");
   });
   document.querySelectorAll("[data-shop-tab]").forEach(button => button.addEventListener("click", () => openShop(button.dataset.shopTab)));
@@ -2326,19 +2356,27 @@ function openShop(tab = "character") {
     }
     if (typeof cloud !== "undefined" && cloud.enabled) {
       const shop = document.querySelector(".shop-modal");
+      const nav = document.querySelector(".top-nav");
       shop.inert = true;
+      nav.inert = true;
       button.dataset.economyOperation ||= crypto.randomUUID();
       try {
         await cloud.purchaseBook(product.id, button.dataset.economyOperation, Math.round(product.price * 100));
         await refreshCloudEconomy();
-        openShop(tab);
+        if (shop.isConnected) openShop(tab);
       } catch (error) {
-        const message = button.closest(".shop-product").querySelector(".insufficient-balance");
-        message.textContent = error.message;
-        message.hidden = false;
+        if (shop.isConnected) {
+          const message = button.closest(".shop-product").querySelector(".insufficient-balance");
+          message.textContent = error.message;
+          message.hidden = false;
+        } else {
+          showModal(`<h2>Não foi possível concluir a compra</h2><p>${escapeHtml(error.message)}</p><div class="modal-actions"><button class="modal-primary" id="closePurchaseError">Entendi</button></div>`);
+          document.querySelector("#closePurchaseError").addEventListener("click", closeModal);
+        }
         console.error("Erro ao comprar livro:", error);
       } finally {
         shop.inert = false;
+        nav.inert = false;
       }
       return;
     }

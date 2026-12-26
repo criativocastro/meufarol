@@ -36,16 +36,23 @@ function challengePendingCreate() {
   return pending;
 }
 
-function challengePage(content) {
-  app.innerHTML = `<main class="challenge-page"><header><button id="challengeHome">← Início</button><h1>Desafiar</h1></header>
+function leaveChallengeView() {
+  clearInterval(challengeTimer);
+  challengeTimer = null;
+  challengeRoom = "";
+  challengeState = null;
+  challengeViewKey = "";
+  challengeRevision++;
+}
+
+function challengePage(content, playing = false) {
+  app.innerHTML = `<main class="challenge-page">${playing ? "" : topNavMarkup("challenge")}<header><button id="challengeHome">← Início</button><h1>Desafiar</h1></header>
     <div class="challenge-content">
     <div id="challengeError" role="alert"></div>${content}</div></main>`;
+  if (!playing) bindTopNav();
   document.querySelector("#challengeError").textContent = challengeErrorText;
   document.querySelector("#challengeHome").addEventListener("click", () => {
-    clearInterval(challengeTimer);
-    challengeTimer = null;
-    challengeRoom = "";
-    challengeRevision++;
+    leaveChallengeView();
     state.screen = "lobby";
     renderLobby();
   });
@@ -267,6 +274,8 @@ async function discardChallengeCreation() {
   const buttons = Array.from(document.querySelectorAll(".challenge-card button"))
     .map(button => ({ button, disabled:button.disabled }));
   buttons.forEach(({ button }) => { button.disabled = true; });
+  const nav = document.querySelector(".top-nav");
+  if (nav) nav.inert = true;
   try {
     const pending = challengePendingCreate();
     if (!pending) throw new Error("Não há criação de sala pendente.");
@@ -280,6 +289,7 @@ async function discardChallengeCreation() {
     buttons.forEach(({ button, disabled }) => { button.disabled = disabled; });
   } finally {
     challengeBusy = false;
+    if (nav) nav.inert = false;
   }
 }
 
@@ -290,6 +300,8 @@ async function challengeAction(action, input = {}) {
   const buttons = Array.from(document.querySelectorAll("#challengeHome, .challenge-card button"))
     .map(button => ({ button, disabled:button.disabled }));
   buttons.forEach(({ button }) => { button.disabled = true; });
+  const nav = document.querySelector(".top-nav");
+  if (nav) nav.inert = true;
   try {
     const result = await challengeRequest(action, input);
     if (revision !== challengeRevision || state.screen !== "challenge") return;
@@ -326,6 +338,7 @@ async function challengeAction(action, input = {}) {
   } finally {
     buttons.forEach(({ button, disabled }) => { button.disabled = disabled; });
     challengeBusy = false;
+    if (nav) nav.inert = false;
   }
 }
 
@@ -511,7 +524,7 @@ function challengeRenderRoom() {
   challengePage(`<section class="challenge-card"><div class="challenge-room-header">
     <div class="challenge-room-code"><span>Sala</span><strong>${escapeHtml(room.code)}</strong><button id="challengeCopyCode" type="button" aria-label="Copiar código da sala">Copiar</button></div>
     <strong class="challenge-room-balance">♛ ${formatTalents(room.balance / 100)} talentos</strong>
-  </div>${body}</section>`);
+  </div>${body}</section>`, !["waiting", "finished"].includes(current.name));
   document.querySelector("#challengeCopyCode")?.addEventListener("click", event => copyChallengeRoomCode(room.code, event.currentTarget));
   document.querySelector("#challengeReady")?.addEventListener("click", () => challengeAction("ready", { code:room.code }));
   document.querySelector("#challengeLeave")?.addEventListener("click", () => confirmChallengeLeave(room.code));

@@ -33,44 +33,58 @@ test("cada livro possui ícone e variação própria dentro da paleta da seção
   assert(context.appearances.every(item => item.icon && item.style.includes("--book-one:hsl(")));
 });
 
-test("nova rodada usa barra superior e confirmação compacta", () => {
+test("nova rodada usa seleção na faixa inicial e confirmação de resposta compacta", () => {
   assert.match(source, /Nova Rodada/);
   assert.match(source, /Selecione o modo/);
-  assert.match(source, /mode-selection-toolbar/);
-  assert.match(source, /id="selectedModeButton"/);
-  assert.match(source, /id="modeSelectionPopover"/);
-  assert.match(source, /mode-dropdown-option/);
-  assert.match(source, />Iniciar <span>→<\/span>/);
-  assert.doesNotMatch(source, /PREPARAÇÃO DA PARTIDA|Selecione uma seção desbloqueada|Confirmar modo e iniciar quiz|Você tem certeza|Alternativa:/);
+  assert.match(source, /id="roundSetup"[^>]*hidden/);
+  assert.match(source, /id="roundMode"/);
+  assert.match(source, /id="confirmMode"[^>]*>Iniciar/);
   assert.match(source, /<strong>Confirma\?<\/strong>/);
   assert.match(source, /id="cancelConfirm">Não<\/button>/);
   assert.match(source, /id="answerNow">Sim<\/button>/);
 });
 
-test("o farol na seleção de modo retorna ao lobby", () => {
+test("seleção de modo abre e fecha sem sair da tela inicial", () => {
   const elements = new Map();
   const element = selector => {
     if (!elements.has(selector)) elements.set(selector, {
       addEventListener(event, handler) { this[event] = handler; },
-      setAttribute() {}
+      setAttribute(name, value) { this[name] = value; },
+      focus() { this.focused = true; }
     });
     return elements.get(selector);
   };
   let visits = 0;
-  const app = { innerHTML:"" };
+  const state = { screen:"lobby" };
   const context = vm.createContext({
-    app, state:{ mode:"PENTATEUCH", unlockedModes:["PENTATEUCH"] },
-    modes:[{ value:"PENTATEUCH", name:"Pentateuco" }], modeOptionDetails:[],
-    updateAggregateModes() {}, modeOptionsMarkup:() => "", bindModeOptions() {},
-    interfaceIcon:() => "<svg></svg>", escapeHtml:value => value,
-    renderLobby() { visits++; }, ensurePlayerThenStart() {},
-    document:{ querySelector:element, querySelectorAll:() => [] }
+    state, renderLobby() { visits++; }, document:{ querySelector:element }
   });
-  vm.runInContext(section("function renderModeSelection()", "function updateAggregateModes()"), context);
+  vm.runInContext(section("function renderModeSelection()", "function renderHelp()"), context);
   context.renderModeSelection();
-  assert.match(app.innerHTML, /id="modeBrandHome"[^>]*>.*<svg>/);
-  element("#modeBrandHome").click();
   assert.equal(visits, 1);
+  assert.equal(state.screen, "modeSelection");
+  assert.equal(element("#roundSetup").hidden, false);
+  assert.equal(element("#startGame")["aria-expanded"], "true");
+  context.closeRoundSetup();
+  assert.equal(state.screen, "lobby");
+  assert.equal(element("#roundSetup").hidden, true);
+  assert.equal(element("#startGame").focused, true);
+});
+
+test("guia é uma área de navegação com tópicos inicialmente recolhidos", () => {
+  const app = { innerHTML:"" };
+  let bound = 0;
+  const context = vm.createContext({
+    app, state:{}, topNavMarkup:active => `<nav>${active}</nav>`,
+    bindTopNav() { bound++; }
+  });
+  vm.runInContext(section("function renderHelp()", "function updateAggregateModes()"), context);
+  context.renderHelp();
+  assert.equal(context.state.screen, "help");
+  assert.equal(bound, 1);
+  assert.match(app.innerHTML, /<nav>help<\/nav>/);
+  assert.equal((app.innerHTML.match(/<details>/g) || []).length, 6);
+  assert.doesNotMatch(app.innerHTML, /<details[^>]*\bopen\b|modal-backdrop/);
 });
 
 test("biblioteca começa na coleção sem o cenário ilustrado", () => {
@@ -92,6 +106,7 @@ test("biblioteca começa na coleção sem o cenário ilustrado", () => {
     escapeHtml:value => value,
     bookSectionUnlocked:() => true,
     renderLobby() {}, openShop() {}, openStudyBook() {},
+    topNavMarkup:() => "", bindTopNav() {},
     app,
     document:{
       querySelector(selector) {
@@ -159,39 +174,52 @@ test("avatar abre opções de personalização e preserva edição do jogador", 
   const app = { innerHTML:"" };
   let action;
   const context = vm.createContext({
-    app, state:{ wallet:0, sound:false, account:{ username:"ana.silva" }, loggedIn:true }, formatTalents:value => String(value),
+    app, state:{ wallet:0, sound:false, account:{ username:"ana.silva" }, loggedIn:true, unlockedModes:[] }, formatTalents:value => String(value),
     getLibraryData:() => ({}), playerTrophyProgress:() => ({ level:"II", earned:1, maximum:36 }),
-    document:{ querySelector:element },
+    document:{ querySelector:element, querySelectorAll:() => [] },
     updateAggregateModes() {}, getPlayerAttempts:() => [],
-    interfaceIcon:() => "", avatarMarkup:() => "", modeOptionsMarkup:() => "", escapeHtml:value => value,
+    interfaceIcon:() => "", avatarMarkup:() => "", modeOptionsMarkup:() => "", escapeHtml:value => value, modeOptionDetails:[],
     bindModeOptions() {}, playOpening() {},
     renderModeSelection() {}, editPlayerName() { action = "editar"; },
-    toggleSound() {}, renderPerformance() {}, renderLibrary() {}, renderDistrict() {},
+    toggleSound() {}, renderPerformance() {}, renderLibrary() {}, renderDistrict() {}, renderHelp() { action = "ajuda"; }, renderChallenge() {},
+    leaveChallengeView() { action = "saiu do desafio"; },
+    closeModal() {}, openRoundSetup() {}, closeRoundSetup() {}, ensurePlayerThenStart() {},
     openCharacterCustomizer(mode) { action = mode; }
   });
-  vm.runInContext(section("function renderLobby()", "function normalizeUsername("), context);
+  element(".top-nav").parentElement = element(".nav-container");
+  vm.runInContext(section("function topNavMarkup(", "function normalizeUsername("), context);
   context.renderLobby();
   assert.match(app.innerHTML, /Nível II · 1\/36/);
   assert.match(app.innerHTML, /class="player-level">Nível II/);
   assert.match(app.innerHTML, /id="profileMenu" hidden>[\s\S]*id="navCharacterStudio" href="personagens\.html"/);
   assert.match(app.innerHTML, /profile-menu-username">@ana\.silva/);
   assert.match(app.innerHTML, /id="logoutAccount">Sair da conta/);
+  assert(app.innerHTML.indexOf('id="navHelp"') > app.innerHTML.indexOf('id="navChallenge"'));
   assert.doesNotMatch(app.innerHTML.split('<div class="nav-profile">')[0], /id="navCharacterStudio"/);
   const toggle = element("#profileMenuToggle");
   const menu = element("#profileMenu");
   toggle.handlers.click();
   assert.equal(menu.hidden, false);
   assert.equal(toggle.attributes["aria-expanded"], "true");
-  element(".dashboard-app").handlers.keydown({ key:"Escape" });
+  element(".nav-container").handlers.keydown({ key:"Escape" });
   assert.equal(menu.hidden, true);
   assert.equal(toggle.focused, true);
   toggle.handlers.click();
-  element(".dashboard-app").handlers.click({ target:{ closest:() => null } });
+  element(".nav-container").handlers.click({ target:{ closest:() => null } });
   assert.equal(menu.hidden, true);
   element("#customizeCharacter").handlers.click();
   assert.equal(action, "edit");
   element("#editName").handlers.click();
   assert.equal(action, "editar");
+  context.state.unlockedModes = ["PENTATEUCH", "HISTORY"];
+  element("#roundMode").handlers.change({ currentTarget:{ value:"HISTORY" } });
+  assert.equal(context.state.mode, "HISTORY");
+  element("#roundMode").handlers.change({ currentTarget:{ value:"POETRY" } });
+  assert.equal(context.state.mode, "HISTORY");
+  context.state.screen = "challenge";
+  element("#navHelp").handlers.click();
+  assert.equal(context.state.screen, "lobby");
+  assert.equal(action, "ajuda");
 });
 
 test("níveis exigem troféus em ordem e contam até 36", () => {
@@ -715,7 +743,7 @@ test("resultado oferece início e nova partida sem pedir novo cadastro", () => {
   const app = { innerHTML:"" };
   let destination = "";
   const context = vm.createContext({
-    state, app, modes:[], questionLevelCounts:[], gameStorage:{ setItem() {} },
+    state, app, modes:[], questionLevelCounts:[], gameStorage:{ setItem() {} }, topNavMarkup:() => "", bindTopNav() {},
     document:{ querySelector:selector => ({ addEventListener(_event, fn) { handlers[selector] = fn; } }) },
     clearQuestionTimer() {},
     getPlayerAttempts:() => [],

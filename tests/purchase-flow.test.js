@@ -31,16 +31,16 @@ test("compra de livro respeita preço por capítulo e saldo disponível", () => 
     };
     const data = { books:[], paintings:[] };
     const state = { wallet:balance, inventory:{}, profile:{}, unlockedModes:["PENTATEUCH"] };
-    let markup;
+    const app = { innerHTML:"" };
     let saved = false;
     const context = vm.createContext({
-      state, modes:[{ value:"PENTATEUCH", name:"Pentateuco", books:["Livro"] }],
+      state, app, modes:[{ value:"PENTATEUCH", name:"Pentateuco", books:["Livro"] }],
       bibleBooks:[{ id:"book", name:"Livro", section:"Pentateuco", chapters:50, price:50 }], paintings:[],
       getLibraryData:() => data,
       saveLibraryData() { saved = true; },
       escapeHtml:value => value,
       gameStorage:{ setItem() {} },
-      showModal(content) { markup = content; },
+      topNavMarkup:() => "", bindTopNav() {},
       document:{
         querySelector(selector) {
           if (selector === ".shop-modal") return { parentElement:{ classList:{ add() {} } } };
@@ -51,8 +51,8 @@ test("compra de livro respeita preço por capítulo e saldo disponível", () => 
     });
     vm.runInContext(bookAccessCode + pricingCode + messageCode + section("function openShop(", "function getPlayerAttemptKey()"), context);
     context.openShop("books");
-    assert.match(markup, /50,00/);
-    if (balance < 50) assert.match(markup, /data-product="book"\s*>/);
+    assert.match(app.innerHTML, /50,00/);
+    if (balance < 50) assert.match(app.innerHTML, /data-product="book"\s*>/);
     productButton.click();
     assert.equal(state.wallet, balance < 50 ? 49.99 : 0);
     assert.equal(saved, balance >= 50);
@@ -73,12 +73,12 @@ test("livro bloqueado não pode ser comprado até desbloquear sua seção", () =
   };
   const data = { books:[], paintings:[] };
   const state = { wallet:25, inventory:{}, profile:{}, unlockedModes:["PENTATEUCH"] };
-  let markup;
+  const app = { innerHTML:"" };
   const context = vm.createContext({
-    state, modes:[{ value:"HISTORY", name:"Livros Históricos", books:["Josué"] }],
+    state, app, modes:[{ value:"HISTORY", name:"Livros Históricos", books:["Josué"] }],
     bibleBooks:[{ id:"book", name:"Josué", section:"Livros Históricos", chapters:24, price:24 }], paintings:[],
     getLibraryData:() => data, saveLibraryData() {}, escapeHtml:value => value,
-    gameStorage:{ setItem() {} }, showModal(content) { markup = content; },
+    gameStorage:{ setItem() {} }, topNavMarkup:() => "", bindTopNav() {},
     document:{
       querySelector(selector) {
         if (selector === ".shop-modal") return { parentElement:{ classList:{ add() {} } } };
@@ -89,7 +89,7 @@ test("livro bloqueado não pode ser comprado até desbloquear sua seção", () =
   });
   vm.runInContext(bookAccessCode + pricingCode + messageCode + section("function openShop(", "function getPlayerAttemptKey()"), context);
   context.openShop("books");
-  assert.match(markup, /data-product="book" disabled>♛ 24,00 · Seção bloqueada/);
+  assert.match(app.innerHTML, /data-product="book" disabled>♛ 24,00 · Seção bloqueada/);
   productButton.click();
   assert.equal(state.wallet, 25);
   assert.equal(data.books.length, 0);

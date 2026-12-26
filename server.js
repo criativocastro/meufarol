@@ -372,7 +372,7 @@ const server = http.createServer((req, res) => {
 
 if (require.main === module) {
   server.listen(port, "127.0.0.1", () => {
-    console.log(`Meu Farol local: http://127.0.0.1:${port}`);
+    console.log(`BibliaPlay local: http://127.0.0.1:${port}`);
   });
 }
 

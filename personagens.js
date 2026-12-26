@@ -285,7 +285,7 @@ async function readFolderVariants() {
     const response = await fetch(`/api/personagens/arquivos?sexo=${studioSex}`, { cache:"no-store" });
     if (!response.ok) {
       throw new Error(response.status === 404
-        ? "Reinicie o servidor do Meu Farol para ativar a leitura das pastas."
+        ? "Reinicie o servidor do BibliaPlay para ativar a leitura das pastas."
         : `Não foi possível ler as pastas (HTTP ${response.status}).`);
     }
     const files = await response.json();
@@ -797,7 +797,7 @@ async function requestCombinations(url = combinationsApi, options = {}) {
     const text = await response.text();
     let message = `HTTP ${response.status}`;
     if (response.status === 404 && url === combinationsApi) {
-      message = "Reinicie o servidor do Meu Farol para ativar a pasta de combinações.";
+      message = "Reinicie o servidor do BibliaPlay para ativar a pasta de combinações.";
     } else if (response.headers.get("content-type")?.includes("application/json")) {
       const body = JSON.parse(text);
       if (body.error) message = body.error;

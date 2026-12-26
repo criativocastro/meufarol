@@ -150,10 +150,12 @@ function awardSectionVictory(mode) {
 }
 
 function renderPerformance() {
+  state.screen = "performance";
   const attempts = [...getPlayerAttempts()].sort((a,b) => new Date(b.date) - new Date(a.date));
-  showModal(`
-    <div class="performance-modal">
-      <div class="library-dialog-heading"><h2>Meu desempenho</h2><button class="shop-close" id="closePerformance" aria-label="Fechar">×</button></div>
+  app.innerHTML = `<main class="dashboard-app">
+    ${topNavMarkup("performance")}
+    <section class="navigation-page performance-modal">
+      <div class="library-dialog-heading"><h1>Meu desempenho</h1></div>
       <p>Histórico das suas partidas</p>
       <div class="performance-list">
         ${attempts.length ? attempts.map(entry => `
@@ -162,9 +164,9 @@ function renderPerformance() {
             <div><strong>${Number(entry.score).toLocaleString("pt-BR")} pontos</strong><small>${entry.reason === "WIN" ? "Vitória" : entry.reason === "STOP" ? "Parou" : "Resposta incorreta"} · ${entry.questions || 0}/16</small></div>
           </article>`).join("") : "<p>Você ainda não registrou partidas.</p>"}
       </div>
-    </div>
-  `);
-  document.querySelector("#closePerformance").addEventListener("click", closeModal);
+    </section>
+  </main>`;
+  bindTopNav();
 }
 
 function renderLibrary() {
@@ -174,9 +176,10 @@ function renderLibrary() {
   const trophyModes = modes.filter(mode => mode.books).concat(modes.filter(mode => ["AT","NT","ALL"].includes(mode.value)));
   app.innerHTML = `
     <main class="library-app">
+      ${topNavMarkup("library")}
       <header class="library-header">
         <button id="libraryHome" class="library-back">← Início</button>
-        <div><span>MEU FAROL</span><h1>Minha biblioteca</h1></div>
+        <div><span>BIBLIAPLAY</span><h1>Minha biblioteca</h1></div>
         <div class="library-header-actions"><strong>♛ ${formatTalents(state.wallet)}</strong><button id="libraryShop">Loja</button></div>
       </header>
       <section class="library-content">
@@ -213,6 +216,7 @@ function renderLibrary() {
       </section>
     </main>
   `;
+  bindTopNav();
   document.querySelector("#libraryHome").addEventListener("click", renderLobby);
   document.querySelector("#libraryShop").addEventListener("click", () => openShop("books"));
   document.querySelectorAll(".library-book").forEach(button => button.addEventListener("click", () => openStudyBook(button.dataset.book)));

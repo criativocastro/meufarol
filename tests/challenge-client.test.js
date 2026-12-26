@@ -4,6 +4,42 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
+test("menu principal aparece na espera e no resultado, mas não durante a partida", () => {
+  const source = fs.readFileSync(path.join(__dirname, "..", "challenge.js"), "utf8");
+  const app = { innerHTML:"" };
+  let bindings = 0;
+  const context = vm.createContext({
+    app, state:{}, topNavMarkup:() => "<nav>menu</nav>", bindTopNav() { bindings++; },
+    document:{ querySelector:() => ({ textContent:"", addEventListener() {} }) }
+  });
+  vm.runInContext(source, context);
+  context.challengePage("<p>Espera</p>");
+  assert.match(app.innerHTML, /<nav>menu<\/nav>/);
+  assert.equal(bindings, 1);
+  context.challengePage("<p>Partida</p>", true);
+  assert.doesNotMatch(app.innerHTML, /<nav>menu<\/nav>/);
+  assert.equal(bindings, 1);
+});
+
+test("menu não permite sair durante uma operação de desafio pendente", async () => {
+  const source = fs.readFileSync(path.join(__dirname, "..", "challenge.js"), "utf8");
+  const nav = { inert:false };
+  let resolveRequest;
+  const context = vm.createContext({
+    state:{ screen:"challenge" }, nav, cloud:{ enabled:true },
+    document:{ querySelector:selector => selector === ".top-nav" ? nav : null, querySelectorAll:() => [] },
+    setInterval:() => 1, console
+  });
+  vm.runInContext(source, context);
+  context.requestStub = () => new Promise(resolve => { resolveRequest = resolve; });
+  vm.runInContext("challengeRequest = requestStub; challengeRenderRoom = () => {};", context);
+  const operation = vm.runInContext('challengeAction("ready", { code:"123456" })', context);
+  assert.equal(nav.inert, true);
+  resolveRequest({ code:"123456" });
+  assert.equal((await operation).code, "123456");
+  assert.equal(nav.inert, false);
+});
+
 test("resposta não é ignorada por consulta em andamento nem substituída por resultado antigo", async () => {
   const source = fs.readFileSync(path.join(__dirname, "..", "challenge.js"), "utf8");
   let resolvePoll;

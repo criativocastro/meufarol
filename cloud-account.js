@@ -4,7 +4,7 @@ let cloudRankingAt = 0;
 
 function showCloudStatus(message, retry = false) {
   app.innerHTML = `<main class="account-entry-screen"><section class="account-entry-card">
-    <span class="account-entry-brand">MEU FAROL</span><p role="status">${escapeHtml(message)}</p>
+    <span class="account-entry-brand">BibliaPlay</span><p role="status">${escapeHtml(message)}</p>
     ${retry ? '<div class="modal-actions"><button class="modal-secondary" id="cloudLeave">Sair da conta</button><button class="modal-primary" id="cloudRetry">Tentar novamente</button></div>' : ""}
   </section></main>`;
   document.querySelector("#cloudRetry")?.addEventListener("click", () => window.location.reload());

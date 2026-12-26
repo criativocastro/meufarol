@@ -1,4 +1,4 @@
-# Meu Farol
+# BibliaPlay
 
 Quiz bíblico local inspirado em game shows de perguntas e respostas.
 
@@ -64,7 +64,9 @@ Se o navegador ainda não possuir uma conta, o aplicativo cria uma conta padrão
 
 A tela inicial mostra o personagem personalizado e oferece atalhos para editá-lo e para o ranking demonstrativo. Clique no avatar do perfil para acessar a personalização, o Estúdio de Personagens e a edição do jogador. O nível e o total de troféus aparecem no perfil. O primeiro desbloqueio de seção custa 50 talentos e cada desbloqueio seguinte custa 20% a mais, arredondado para duas casas decimais; os modos abrangentes são liberados automaticamente.
 
-O ícone de farol nas telas em que aparece retorna ao início. Durante uma partida, é necessário confirmar a saída.
+O nome e o ícone BibliaPlay no menu retornam ao início. O menu permanece visível nas áreas de navegação; durante uma partida, é necessário confirmar a saída. **Nova Rodada** abre a seleção de modo na faixa inicial, e **Como jogar** apresenta instruções em tópicos expansíveis.
+
+Alguns identificadores internos, a conta local padrão, o alias antigo da Vercel e a pasta de backups conservam o nome anterior por compatibilidade; renomeá-los apagaria ou dificultaria o acesso a dados e configurações existentes.
 
 No modo local, na primeira abertura após a atualização anterior da economia, o saldo, as compras, os desbloqueios, os troféus e os históricos locais são zerados uma única vez. A conta e o personagem personalizado são preservados. Como cada navegador e endereço possui dados próprios, a redefinição acontece separadamente em cada um; feche ou atualize outras abas antigas do jogo antes de continuar.
 
