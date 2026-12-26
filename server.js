@@ -1,9 +1,7 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
-const os = require("os");
 const { randomUUID } = require("crypto");
-const { createChallengeEngine } = require("./challenge-engine");
 
 const root = __dirname;
 const port = Number(process.env.PORT) || 3000;
@@ -31,24 +29,6 @@ const characterFolders = {
 const characterSexes = { male:"Masculino", female:"Feminino" };
 const combinationIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 let combinationWrites = Promise.resolve();
-const challengeDirectory = path.join(os.homedir(), ".meu-farol");
-const challengeFile = path.join(challengeDirectory, "desafios-local.json");
-let challengeData;
-try {
-  challengeData = JSON.parse(fs.readFileSync(challengeFile, "utf8"));
-} catch (error) {
-  if (error.code !== "ENOENT") throw error;
-}
-const challenges = createChallengeEngine(challengeData, data => {
-  fs.mkdirSync(challengeDirectory, { recursive:true });
-  const temporary = path.join(challengeDirectory, `desafios-${randomUUID()}.tmp`);
-  try {
-    fs.writeFileSync(temporary, JSON.stringify(data), { flag:"wx" });
-    fs.renameSync(temporary, challengeFile);
-  } finally {
-    try { fs.unlinkSync(temporary); } catch (error) { if (error.code !== "ENOENT") throw error; }
-  }
-});
 
 function requestError(status, message) {
   const error = new Error(message);
@@ -345,20 +325,7 @@ const server = http.createServer((req, res) => {
   const urlPath = decodeURIComponent(requestUrl.pathname);
   const sex = requestUrl.searchParams.get("sexo") || "male";
   if (urlPath === "/api/desafios") {
-    (async () => {
-      try {
-        if (req.method !== "POST") throw requestError(405, "Operação não permitida.");
-        authorizeCombinationWrite(req);
-        if (!/^application\/json(?:\s*;|$)/i.test(req.headers["content-type"] || "")) {
-          throw requestError(415, "Envie os dados como JSON.");
-        }
-        const payload = await readJsonBody(req);
-        sendJson(res, 200, challenges.transact(payload.id, payload.action, payload));
-      } catch (error) {
-        if (!error.status) console.error("Erro no desafio:", error);
-        sendJson(res, error.status || 500, { error:error.status ? error.message : "Não foi possível acessar o desafio local." });
-      }
-    })();
+    sendJson(res, 403, { error:"O Desafiar está disponível somente com uma conta conectada ao Supabase." });
     return;
   }
   if (urlPath === "/api/personagens/cabelos") {

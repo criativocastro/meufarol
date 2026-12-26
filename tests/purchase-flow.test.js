@@ -173,6 +173,33 @@ test("preços de seção progridem por compra e preservam centavos", () => {
   assert.equal(context.nextSectionPrice(), 103.68);
 });
 
+test("desbloqueio na nuvem aguarda o servidor e repete a mesma operação após falha", async () => {
+  const alert = { hidden:true };
+  const buttons = {};
+  const state = { wallet:50, unlockedModes:["PENTATEUCH"], screen:"modeSelection" };
+  const calls = [];
+  const context = vm.createContext({
+    state, modes, crypto:{ randomUUID:() => "operação" }, console:{ error() {} },
+    cloud:{ enabled:true, async purchaseSection(...args) {
+      calls.push(args);
+      if (calls.length === 1) throw new Error("rede indisponível");
+    } },
+    async refreshCloudEconomy() { state.wallet = 0; state.unlockedModes.push("HISTORY"); },
+    showModal() {}, closeModal() {}, renderModeSelection() {}, renderLobby() {},
+    document:{ querySelector:selector => selector === "#unlockBalanceMessage" ? alert :
+      (buttons[selector] ||= { disabled:false, addEventListener(_event, handler) { this.click = handler; } }) }
+  });
+  vm.runInContext(pricingCode + section("function showInsufficientBalance(", "function ensurePlayerThenStart()"), context);
+  context.unlockMode("HISTORY");
+  await buttons["#confirmUnlock"].click({ currentTarget:buttons["#confirmUnlock"] });
+  assert.equal(state.wallet, 50);
+  assert.match(alert.textContent, /rede indisponível/);
+  await buttons["#confirmUnlock"].click({ currentTarget:buttons["#confirmUnlock"] });
+  assert.deepEqual(calls, [["HISTORY", "operação", 5000], ["HISTORY", "operação", 5000]]);
+  assert.equal(state.wallet, 0);
+  assert.deepEqual(state.unlockedModes, ["PENTATEUCH", "HISTORY"]);
+});
+
 test("preços dos 66 livros correspondem ao número de capítulos", () => {
   const context = vm.createContext({ cryptoId:name => name });
   const books = vm.runInContext(librarySource.slice(0, librarySource.indexOf("const paintings")) + "bibleBooks", context);

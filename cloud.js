@@ -1,7 +1,10 @@
 // Contas, progresso e salas no Supabase. Sem configuração, o jogo continua usando apenas o navegador.
 const supabaseLibraryUrl = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js";
 const cloudUserKey = "meu_farol_cloud_user";
-const deviceOnlyKeys = new Set(["biblia_account", "biblia_logged_in", "biblia_registered_usernames"]);
+const deviceOnlyKeys = new Set([
+  "biblia_account", "biblia_logged_in", "biblia_registered_usernames",
+  "biblia_wallet", "biblia_unlocked_modes", "biblia_sections_initialized"
+]);
 
 function isSecretSupabaseKey(key) {
   if (key.startsWith("sb_secret_")) return true;
@@ -33,6 +36,7 @@ function cloudErrorMessage(error) {
     over_request_rate_limit:"Muitas tentativas. Aguarde um pouco e tente novamente."
   };
   if (messages[error.code]) return messages[error.code];
+  if (error.message?.includes("CHARACTER_CONFLICT")) return "O personagem foi alterado em outro aparelho. Atualize a página antes de tentar novamente.";
   if (/failed to fetch|networkerror|load failed/i.test(error.message)) return "Não foi possível conectar. Verifique sua internet.";
   return error.message;
 }
@@ -97,6 +101,13 @@ function createCloud(config, local, loadLibrary = loadSupabaseLibrary) {
     const library = await loadLibrary();
     client = library.createClient(url, key);
     return client;
+  }
+
+  async function rpc(name, params = {}) {
+    await connect();
+    const { data, error } = await client.rpc(name, params);
+    fail(error);
+    return data;
   }
 
   async function push() {
@@ -231,11 +242,20 @@ function createCloud(config, local, loadLibrary = loadSupabaseLibrary) {
       }));
     },
     async challenge(action, input) {
-      await connect();
-      const { data, error } = await client.rpc("challenge", { p_action:action, p_input:input });
-      fail(error);
-      return data;
-    }
+      return rpc("challenge", { p_action:action, p_input:input });
+    },
+    talentLogin:() => rpc("talent_login"),
+    talentState:() => rpc("talent_state"),
+    purchaseSection:(section, operation, price) => rpc("purchase_section", { p_section:section, p_operation:operation, p_expected_price:price }),
+    purchaseBook:(book, operation, price) => rpc("purchase_book", { p_book:book, p_operation:operation, p_expected_price:price }),
+    saveCharacter:(operation, revision, profile, cost) => rpc("character_save", {
+      p_operation:operation, p_revision:revision, p_profile:profile, p_expected_cost:cost
+    }),
+    quizStart:(session, mode, practice) => rpc("quiz_start", { p_session:session, p_mode:mode, p_practice:practice }),
+    quizAnswer:(session, position, answer) => rpc("quiz_answer", { p_session:session, p_position:position, p_answer:answer }),
+    quizSkip:(session, position, question) => rpc("quiz_skip", { p_session:session, p_position:position, p_question:question }),
+    quizStop:session => rpc("quiz_stop", { p_session:session }),
+    cancelPendingChallenge:request => rpc("cancel_pending_challenge", { p_request:request })
   };
 }
 

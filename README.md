@@ -12,9 +12,23 @@ Depois abra http://127.0.0.1:3000
 
 ## Supabase (contas e salas na nuvem)
 
+**Status de produção:** a migração da economia já foi aplicada ao projeto principal do Supabase; a publicação desta versão do aplicativo está pendente. Não execute o SQL novamente. Mantenha o acesso ao jogo suspenso até a versão compatível ser publicada e verificada.
+
+A migração foi testada em um projeto Supabase de homologação com uma cópia parcial dos dados. Testes autenticados da API cobriram ganhos, compras, personagem e partidas Desafiar com dois jogadores, inclusive cobrança de taxa e pagamento de prêmio. Na interface, foram testados cadastro, ganho no quiz, compras de seção e livro, personalização inicial e paga, persistência após recarga e recusa de compra sem saldo. Também foram testados criação, início, respostas e resultado de uma partida Desafiar pela interface, com o segundo jogador controlado pela API. Uma restauração local e isolada do recorte de jogo do backup em PostgreSQL 18 passou, sem importar credenciais de usuários; isso não comprova a restauração integral do Supabase. A recuperação integral de Auth, Storage e configurações do projeto permanece pendente para futuras operações de recuperação.
+
+O backup lógico pode conter hashes de senhas e sessões: restrinja o acesso a ele e às cópias usadas na restauração. Conferir ou ler o arquivo não substitui um teste de recuperação. Conforme a [documentação do Supabase](https://supabase.com/docs/guides/self-hosting/restore-from-platform), objetos do Storage e configurações do projeto exigem recuperação separada, e um dump bruto pode conter objetos internos incompatíveis com uma restauração direta.
+
+Procedimento de referência para futuras alterações no esquema:
+
+1. Faça e verifique um backup restaurável do banco. Teste primeiro em um projeto de homologação restaurado a partir desse backup, não no projeto dos jogadores.
+2. Confira os catálogos com `node scripts\generate-quiz-catalog.js --check` e `node scripts\generate-character-catalog.js --check`. Caso estejam desatualizados, gere-os sem `--check` e revise as alterações.
+3. Gere o SQL único com `node scripts\build-economy-deployment.js | Out-File -Encoding utf8 "$env:TEMP\meu-farol-economia.sql"`. Execute esse arquivo inteiro no SQL Editor do projeto de homologação; não execute o esquema e a migração separadamente. A transação reverte ambos se houver erro.
+4. No ambiente de homologação, publique esta versão e teste com contas reais: login, ganhos no quiz, compras, personagem e uma sala Desafiar com pelo menos dois jogadores. Confirme a preservação de perfis, troféus e histórico e o reset autorizado de saldos, livros, seções e salas antigas.
+5. Antes de futuras mudanças destrutivas, valide a homologação, programe uma janela de manutenção, confirme um novo backup restaurável e publique o app compatível imediatamente após a migração. Para esta versão, a migração já foi aplicada em produção: publique o app, atualize as abas e repita os testes antes de liberar o acesso.
+
 Com `supabase-config.js` em branco, o jogo funciona somente neste navegador, como descrito nas demais seções. Preenchido, passa a usar contas do Supabase Auth, progresso salvo na nuvem, ranking entre contas reais e salas do Desafiar compartilhadas pela internet. Contas e progresso começam do zero; os dados locais não são apagados nem importados.
 
-1. No painel do projeto, abra **SQL Editor**, cole todo o conteúdo de [supabase.sql](supabase.sql) e clique em **Run**. O script pode ser executado novamente após atualizações.
+1. Aguarde a implantação coordenada de [supabase.sql](supabase.sql) e da migração da economia antes de utilizar esta versão na nuvem.
 2. Em **Authentication → URL Configuration**, informe `http://127.0.0.1:3000` em **Site URL** (ou o endereço onde o jogo for publicado).
 3. Em **Authentication → Sign In / Providers → Email**, desative **Confirm email** para testar. Para manter a confirmação com jogadores reais, configure um SMTP próprio: o envio padrão do Supabase é muito limitado.
 4. Em **Project Settings → API Keys**, copie a URL do projeto e a chave **publicável** para [supabase-config.js](supabase-config.js). Nunca use a chave secreta (`sb_secret_` ou `service_role`).
@@ -22,7 +36,7 @@ Com `supabase-config.js` em branco, o jogo funciona somente neste navegador, com
 
 Se uma versão anterior do `supabase.sql` já tiver sido executada, apague as tabelas `questions`, `leaderboard` e `game_sessions`, que não são usadas e ficaram sem regras de acesso.
 
-Nas salas, os créditos, o relógio e a pontuação são controlados pelo banco. As perguntas são enviadas pelo navegador do criador, que portanto conhece as respostas. Talentos, biblioteca, troféus e pontuação do ranking continuam calculados no navegador e podem ser manipulados por quem tiver conhecimento técnico; não use o jogo para premiações reais. Se o mesmo usuário alterar o progresso em dois aparelhos ao mesmo tempo, prevalece o que salvar primeiro.
+Nesta versão, a carteira, as compras, as respostas premiadas e os resultados das salas são verificados pelo banco. As perguntas e respostas do quiz continuam disponíveis no aplicativo, portanto não há garantia contra consultas externas ou automação. A pontuação do ranking continua enviada pelo navegador; os troféus anteriores são preservados na migração, mas não podem ser verificados retroativamente. Não use o jogo para premiações reais. Se o mesmo usuário alterar o progresso em dois aparelhos ao mesmo tempo, prevalece o que salvar primeiro.
 
 O servidor `node server.js` atende apenas este computador. Para jogar pela internet, publique na Vercel.
 
@@ -44,7 +58,7 @@ node --test tests/*.test.js
 ## Conta local (sem Supabase)
 A conta de teste fica salva no armazenamento local do navegador após concluir o cadastro. Use sempre o mesmo navegador e endereço: `localhost` e `127.0.0.1` mantêm dados separados, e limpar os dados do site apaga a conta local. A versão atual guarda a senha em texto simples no navegador; use somente uma senha de teste que não seja usada em outros serviços.
 
-A primeira tela é de cadastro ou login. A conta local existente é preservada para o próximo acesso. A tela inicial do jogo fica disponível somente durante uma sessão autenticada; ao sair da conta, o próximo acesso apresenta novamente a tela de login. Cada login válido restaura o saldo padrão para 500 talentos. Ao clicar no avatar, o menu mostra o nome de usuário da conta e oferece a opção de sair.
+A primeira tela é de cadastro ou login. A conta local existente é preservada para o próximo acesso. A tela inicial do jogo fica disponível somente durante uma sessão autenticada; ao sair da conta, o próximo acesso apresenta novamente a tela de login. Apenas a conta master recebe 500 talentos ao entrar. Ao clicar no avatar, o menu mostra o nome de usuário da conta e oferece a opção de sair.
 
 Se o navegador ainda não possuir uma conta, o aplicativo cria uma conta padrão local: email `jogador@meufarol.local` e senha `1234`.
 
@@ -52,23 +66,25 @@ A tela inicial mostra o personagem personalizado e oferece atalhos para editá-l
 
 O ícone de farol nas telas em que aparece retorna ao início. Durante uma partida, é necessário confirmar a saída.
 
-Na primeira abertura após a atualização da economia, o saldo, as compras, os desbloqueios, os troféus e os históricos locais são zerados uma única vez. A conta e o personagem personalizado são preservados. Como cada navegador e endereço possui dados próprios, a redefinição acontece separadamente em cada um; feche ou atualize outras abas antigas do jogo antes de continuar.
+No modo local, na primeira abertura após a atualização anterior da economia, o saldo, as compras, os desbloqueios, os troféus e os históricos locais são zerados uma única vez. A conta e o personagem personalizado são preservados. Como cada navegador e endereço possui dados próprios, a redefinição acontece separadamente em cada um; feche ou atualize outras abas antigas do jogo antes de continuar.
 
 Ao tentar uma compra ou alteração paga sem talentos suficientes, o jogo informa que é necessário acertar mais perguntas para ganhar talentos.
 
-Os ícones flutuantes de celular e computador abrem uma prévia visual da tela atual nos tamanhos 390 × 844 e 1280 × 800. A prévia não é interativa e a partida continua enquanto estiver aberta; feche-a para voltar a jogar.
+Para a conta master, os ícones flutuantes de celular e computador abrem uma prévia visual da tela atual nos tamanhos 390 × 844 e 1280 × 800. A prévia não é interativa e a partida continua enquanto estiver aberta; feche-a para voltar a jogar.
 
-## Desafiar — teste local
+## Desafiar
 
-Reinicie o servidor após a atualização e abra **Desafiar** na tela inicial. Sem Supabase configurado, esta é uma versão de teste no mesmo computador, sem acesso pela internet ou pela rede. Abra cada participante em um navegador ou perfil de navegador diferente, sempre usando o mesmo endereço do servidor. Abas do mesmo perfil compartilham o mesmo participante. Com o Supabase, cada participante entra com a própria conta e as regras abaixo continuam as mesmas, com 1.000 créditos por conta.
+O Desafiar exige o Supabase e uma conta conectada; o modo local está desativado. Após a implantação coordenada, ele usa a mesma carteira de talentos do jogo.
 
-Se o aviso de servidor desatualizado aparecer, encerre o processo anterior do servidor, inicie `node server.js` novamente e atualize as abas de todos os participantes. Os jogadores aparecem numerados em sequência; em caso de empate, a divisão dos prêmios continua considerando a pontuação empatada.
+O esquema inclui uma carteira iniciada em zero, compras verificadas no servidor e um protocolo que registra taxas e prêmios nessa carteira. A migração [20261225_reset_test_economy.sql](migrations/20261225_reset_test_economy.sql) foi aplicada uma vez no Supabase real: cancelou as salas antigas e zerou saldos, livros comprados e seções desbloqueadas, preservando perfil, troféus e histórico. A revisão dos saves foi incrementada para impedir a gravação de cópias antigas. Não execute a migração novamente.
 
-Os créditos de teste são separados dos talentos do jogo: cada navegador começa com 1.000 créditos fictícios. Criar uma sala custa 50 créditos de teste; entrar na sala é gratuito. O organizador escolhe uma taxa de 0 a 100 por jogador, cobrada somente ao iniciar, depois de todos confirmarem presença e terem saldo. São necessários pelo menos dois jogadores. O limite é de 10 jogadores por nível do criador. Uma confirmação conta como presente enquanto o navegador da sala mantiver contato com o servidor. Antes de iniciar, o organizador pode retirar alguém que não esteja mais disponível.
+Se o aviso de servidor desatualizado aparecer, atualize a configuração do Supabase e as abas de todos os participantes. Os jogadores aparecem numerados em sequência; em caso de empate, a divisão dos prêmios continua considerando a pontuação empatada.
 
-O organizador participa quando escolhe perguntas de uma seção; com perguntas próprias, apenas organiza. Ele já entra confirmado e apenas os demais participantes precisam confirmar presença. Em ambos os formulários, o participante aparece automaticamente com o nome de usuário da conta. Para uma seção, são selecionadas de 5 a 16 perguntas, respeitando também a quantidade disponível; seções com menos de cinco perguntas ficam indisponíveis. Para perguntas próprias, o limite é de 100. Cada questão tem três segundos de anúncio, quatro segundos de leitura e até 15 segundos para responder. A barra de tempo é exibida somente durante a escolha da resposta. Quando todos respondem ou o tempo acaba, a resposta correta é destacada durante dois segundos. Uma resposta correta vale de 15 a 1 ponto conforme o tempo restante; respostas erradas e não respondidas valem zero. O ranking mostra um pódio das três primeiras posições por três segundos entre as perguntas e antes do resultado.
+Cada conta comum começa com zero talentos. Criar uma sala custa 50 talentos; entrar na sala é gratuito. O organizador escolhe uma taxa de 0 a 100 por jogador, cobrada somente ao iniciar, depois de todos confirmarem presença e terem saldo. São necessários pelo menos dois jogadores. O limite é de 10 jogadores por nível do criador, calculado no servidor. Uma confirmação conta como presente enquanto o navegador da sala mantiver contato com o servidor. Antes de iniciar, o organizador pode retirar alguém que não esteja mais disponível.
 
-Com dois ou três jogadores, o prêmio integral vai ao primeiro; com quatro ou mais, o valor arrecadado é dividido em 50%, 35% e 15%. Jogadores empatados dividem o total das posições que ocupam; quando necessário, centavos restantes são distribuídos por ordem alfabética. O pódio é revelado de trás para frente. Os resultados e saldos de teste ficam no arquivo `desafios-local.json` na pasta `.meu-farol` do usuário do computador. Limpar os dados do navegador gera uma nova identidade de teste. Esta implementação local não tem autenticação nem proteção contra manipulação e não deve ser usada com créditos reais.
+O organizador participa quando escolhe perguntas de uma seção desbloqueada; o servidor verifica se elas pertencem ao catálogo dessa seção. Com perguntas próprias, o organizador conhece as respostas e apenas organiza. Ele já entra confirmado e apenas os demais participantes precisam confirmar presença. Em ambos os formulários, o participante aparece automaticamente com o nome de usuário da conta. Para uma seção, são selecionadas de 5 a 16 perguntas, respeitando também a quantidade disponível; seções com menos de cinco perguntas ficam indisponíveis. Para perguntas próprias, o limite é de 100. Cada questão tem três segundos de anúncio, quatro segundos de leitura e até 15 segundos para responder. A barra de tempo é exibida somente durante a escolha da resposta. Quando todos respondem ou o tempo acaba, a resposta correta é destacada durante dois segundos. Uma resposta correta vale de 15 a 1 ponto conforme o tempo restante; respostas erradas e não respondidas valem zero. O ranking mostra um pódio das três primeiras posições por três segundos entre as perguntas e antes do resultado.
+
+Com dois ou três jogadores, o prêmio integral vai ao primeiro; com quatro ou mais, o valor arrecadado é dividido em 50%, 35% e 15%. Jogadores empatados dividem o total das posições que ocupam; quando necessário, centavos restantes são distribuídos por ordem alfabética. O pódio é revelado de trás para frente.
 
 ## Ajudas
 
@@ -124,6 +140,6 @@ Ao abrir um livro comprado, a biblioteca apresenta um resumo baseado nas introdu
 
 As perguntas avançam automaticamente: cinco fáceis, cinco moderadas, cinco difíceis e uma Salomão. A cada vitória na mesma seção, a contagem aumenta: bronze com uma vitória, prata com duas e ouro com três. Vitórias posteriores continuam registradas, sem criar um novo nível de troféu. Só contam partidas vencidas com 16 perguntas distintas da seção e nos níveis correspondentes.
 
-O nível do jogador é calculado pelos troféus e livros da conta, armazenados neste navegador. O nível I permanece até conquistar o primeiro troféu e comprar todos os livros do Pentateuco, o que concede o nível II. Para avançar a cada nível seguinte, são necessários os três troféus de todas as seções anteriores, pelo menos um troféu da próxima e todos os livros dessas seções, com as respectivas seções desbloqueadas, nesta ordem: Livros Históricos, Livros Poéticos, Profetas Maiores, Profetas Menores, Evangelhos e Atos, Cartas Paulinas, Cartas Gerais e Apocalipse. O nível X é o máximo. O total de 36 inclui os três troféus de cada uma das nove seções e dos modos Antigo Testamento, Novo Testamento e Bíblia Toda; os troféus dos modos abrangentes não alteram a sequência de níveis.
+O nível do jogador é calculado pelos troféus e livros da conta, armazenados no navegador no modo local e verificados pelo servidor no modo conectado. O nível I permanece até conquistar o primeiro troféu e comprar todos os livros do Pentateuco, o que concede o nível II. Para avançar a cada nível seguinte, são necessários os três troféus de todas as seções anteriores, pelo menos um troféu da próxima e todos os livros dessas seções, com as respectivas seções desbloqueadas, nesta ordem: Livros Históricos, Livros Poéticos, Profetas Maiores, Profetas Menores, Evangelhos e Atos, Cartas Paulinas, Cartas Gerais e Apocalipse. O nível X é o máximo. O total de 36 inclui os três troféus de cada uma das nove seções e dos modos Antigo Testamento, Novo Testamento e Bíblia Toda; os troféus dos modos abrangentes não alteram a sequência de níveis.
 
 O banco do Pentateuco foi ampliado para as quatro dificuldades; as demais seções ainda precisam de mais perguntas. Quando faltam perguntas em algum dos níveis da seção, o jogo oferece treino sem troféu, que pode incluir perguntas de outras seções.

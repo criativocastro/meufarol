@@ -15,7 +15,7 @@ async function startCloudSession() {
   showCloudStatus("Conectando…");
   try {
     const account = await cloud.restore();
-    if (account) enterCloudAccount(account, false);
+    if (account) await enterCloudAccount(account, false);
     else renderAccountScreen("login");
   } catch (error) {
     console.error("Erro ao conectar ao Supabase:", error);
@@ -23,15 +23,54 @@ async function startCloudSession() {
   }
 }
 
-function enterCloudAccount(account, freshLogin) {
+async function refreshCloudEconomy() {
+  const owner = cloud.userId();
+  const economy = await cloud.talentState();
+  const trophyModes = ["PENTATEUCH","HISTORY","POETRY","MAJOR","MINOR","GOSPEL_ACTS","PAULINE","GENERAL","REVELATION","AT","NT","ALL"];
+  if (!owner || cloud.userId() !== owner) throw new Error("A conta mudou durante a atualização dos talentos.");
+  if (!economy || !Number.isSafeInteger(economy.balance) || economy.balance < 0 ||
+      !Array.isArray(economy.sections) || !economy.sections.every(section => typeof section === "string") ||
+      !Array.isArray(economy.books) || !economy.books.every(book => typeof book === "string") ||
+      !Number.isSafeInteger(economy.characterRevision) || economy.characterRevision < 0 ||
+      !economy.wins || !economy.trophies || trophyModes.some(mode =>
+        !Number.isSafeInteger(economy.wins[mode]) || economy.wins[mode] < 0 || !Array.isArray(economy.trophies[mode])) ||
+      (economy.profile !== null && (typeof economy.profile !== "object" || Array.isArray(economy.profile)))) {
+    throw new Error("O servidor retornou dados inválidos da carteira.");
+  }
+  state.wallet = economy.balance / 100;
+  state.unlockedModes = ["PENTATEUCH", ...economy.sections];
+  updateAggregateModes();
+  state.characterRevision = economy.characterRevision;
+  if (economy.profile) state.profile = economy.profile;
+  const library = getLibraryData();
+  const wins = { ...library.sectionWins, ...economy.wins };
+  const trophies = { ...library.trophies, ...economy.trophies };
+  if (JSON.stringify(library.books) !== JSON.stringify(economy.books) ||
+      JSON.stringify(library.sectionWins) !== JSON.stringify(wins) || JSON.stringify(library.trophies) !== JSON.stringify(trophies)) {
+    library.books = economy.books;
+    library.sectionWins = wins;
+    library.trophies = trophies;
+    saveLibraryData(library);
+  }
+  return economy;
+}
+
+async function enterCloudAccount(account, freshLogin) {
   Object.assign(state, readStoredState(), { account, loggedIn:true });
+  await cloud.talentLogin();
+  const economy = await refreshCloudEconomy();
+  if (state.profileConfigured && !economy.profile) {
+    throw new Error("Não foi possível carregar o personagem salvo. Atualize a página ou procure suporte.");
+  }
+  if (!state.profileConfigured && economy.profile) {
+    state.profileConfigured = true;
+    gameStorage.setItem("biblia_profile_configured", "true");
+  }
   window.syncDevicePreviewAccess?.();
   if (!state.profileConfigured) {
     state.playerName = account.name;
     state.profile.sex = account.sex;
-    state.wallet = isMasterAccount(account) ? 500 : 0;
     gameStorage.setItem("biblia_player", account.name);
-    gameStorage.setItem("biblia_wallet", String(state.wallet));
     gameStorage.setItem("biblia_account", JSON.stringify(account));
     window.syncDevicePreviewAccess?.();
     closeModal();
@@ -72,7 +111,7 @@ async function submitCloudAccount(isLogin) {
       ? await cloud.signIn(email, password)
       : await cloud.signUp(details, window.location.origin + window.location.pathname);
     if (account) {
-      enterCloudAccount(account, true);
+      await enterCloudAccount(account, true);
       return;
     }
     openAccountFlow("login", true);

@@ -958,7 +958,31 @@ function unlockMode(mode) {
     </div>
   `);
   document.querySelector("#cancelUnlock").addEventListener("click", closeModal);
-  document.querySelector("#confirmUnlock").addEventListener("click", () => {
+  let operation;
+  document.querySelector("#confirmUnlock").addEventListener("click", async event => {
+    if (typeof cloud !== "undefined" && cloud.enabled) {
+      const button = event.currentTarget;
+      const cancel = document.querySelector("#cancelUnlock");
+      button.disabled = true;
+      cancel.disabled = true;
+      operation ||= crypto.randomUUID();
+      try {
+        await cloud.purchaseSection(mode, operation, Math.round(cost * 100));
+        await refreshCloudEconomy();
+        closeModal();
+        if (state.screen === "modeSelection") renderModeSelection();
+        else renderLobby();
+      } catch (error) {
+        const message = document.querySelector("#unlockBalanceMessage");
+        message.textContent = error.message;
+        message.hidden = false;
+        console.error("Erro ao desbloquear seção:", error);
+      } finally {
+        button.disabled = false;
+        cancel.disabled = false;
+      }
+      return;
+    }
     if (state.wallet < cost) {
       showInsufficientBalance(document.querySelector("#unlockBalanceMessage"));
       return;
@@ -997,8 +1021,10 @@ function logoutAccount() {
 
 function finishAccountLogin(account) {
   state.playerName = account.name;
-  state.profile.sex = account.sex;
-  if (isMasterAccount(account)) state.wallet = 500;
+  if (typeof cloud === "undefined" || !cloud.enabled) {
+    state.profile.sex = account.sex;
+    if (isMasterAccount(account)) state.wallet = 500;
+  }
   state.loggedIn = true;
   state.profileConfigured = true;
   gameStorage.setItem("biblia_wallet", String(state.wallet));
@@ -1244,6 +1270,18 @@ function renderSvgOptions() {
 }
 
 function bindCharacterCustomizer() {
+  let pendingOperation;
+  const finishCustomization = () => {
+    state.profile = structuredClone(state.characterPendingProfile);
+    gameStorage.setItem("biblia_profile", JSON.stringify(state.profile));
+    state.profileConfigured = true;
+    gameStorage.setItem("biblia_profile_configured", "true");
+    state.profileFirstCustomizationUsed = true;
+    gameStorage.setItem("biblia_profile_free_used", "true");
+    if (state.screen === "modeSelection") startGame();
+    else if (state.screen === "district") renderDistrict();
+    else renderLobby();
+  };
   document.querySelectorAll("[data-sex]").forEach(button => button.addEventListener("click", () => {
     const sex = button.dataset.sex;
     state.characterPendingProfile.sex = sex;
@@ -1257,7 +1295,8 @@ function bindCharacterCustomizer() {
     state.profile = structuredClone(state.characterOriginalProfile);
     renderLobby();
   });
-  document.querySelector("#characterReady").addEventListener("click", () => {
+  document.querySelector("#characterReady").addEventListener("click", async () => {
+    let cost = 0;
     if (state.characterEditMode === "edit") {
       const original = state.characterOriginalProfile;
       const pending = state.characterPendingProfile;
@@ -1279,24 +1318,42 @@ function bindCharacterCustomizer() {
           !(slot.id === "hair-back" && linkedBackChange) &&
           selectedValue(original, sex, slot.id) !== selectedValue(pending, sex, slot.id)).length;
       }, 0);
-      const cost = changedCount * characterCustomizationCost;
-      if (cost > state.wallet) {
-        document.querySelector(".character-panel").classList.add("account-error");
-        showInsufficientBalance(document.querySelector("#characterBalanceMessage"));
-        return;
+      cost = changedCount * characterCustomizationCost;
+      if (typeof cloud === "undefined" || !cloud.enabled) {
+        if (cost > state.wallet) {
+          document.querySelector(".character-panel").classList.add("account-error");
+          showInsufficientBalance(document.querySelector("#characterBalanceMessage"));
+          return;
+        }
+        state.wallet = Math.round((state.wallet - cost) * 100) / 100;
+        gameStorage.setItem("biblia_wallet", state.wallet);
       }
-      state.wallet = Math.round((state.wallet - cost) * 100) / 100;
-      gameStorage.setItem("biblia_wallet", state.wallet);
     }
-    state.profile = structuredClone(state.characterPendingProfile);
-    gameStorage.setItem("biblia_profile", JSON.stringify(state.profile));
-    state.profileConfigured = true;
-    gameStorage.setItem("biblia_profile_configured", "true");
-    state.profileFirstCustomizationUsed = true;
-    gameStorage.setItem("biblia_profile_free_used", "true");
-    if (state.screen === "modeSelection") startGame();
-    else if (state.screen === "district") renderDistrict();
-    else renderLobby();
+    if (typeof cloud !== "undefined" && cloud.enabled) {
+      const panel = document.querySelector(".character-panel");
+      const profile = structuredClone(state.characterPendingProfile);
+      const fingerprint = JSON.stringify([state.characterRevision, profile, cost]);
+      if (!pendingOperation || pendingOperation.fingerprint !== fingerprint) {
+        pendingOperation = { id:crypto.randomUUID(), fingerprint };
+      }
+      panel.inert = true;
+      try {
+        await cloud.saveCharacter(pendingOperation.id, state.characterRevision, profile, Math.round(cost * 100));
+        const economy = await refreshCloudEconomy();
+        state.characterPendingProfile = structuredClone(economy.profile);
+        finishCustomization();
+      } catch (error) {
+        const message = document.querySelector("#characterBalanceMessage");
+        message.textContent = error.message;
+        message.hidden = false;
+        panel.classList.add("account-error");
+        console.error("Erro ao salvar personagem:", error);
+      } finally {
+        panel.inert = false;
+      }
+      return;
+    }
+    finishCustomization();
   });
 }
 
@@ -1372,6 +1429,49 @@ function startGame(practice = false) {
     document.querySelector("#startPractice").addEventListener("click", () => { closeModal(); startGame(true); });
     return;
   }
+  if (typeof cloud !== "undefined" && cloud.enabled) {
+    startCloudGame(practice);
+    return;
+  }
+  state.quizSession = null;
+  beginGame(practice, (practice ? buildGameQuestions() :
+    pools.flatMap((pool, index) => samplePool(pool, questionLevelCounts[index]))).map(shuffleQuestionOptions));
+}
+
+async function startCloudGame(practice) {
+  if (state.quizStarting) return;
+  const mode = state.mode;
+  const screen = state.screen;
+  if (!state.quizPendingStart || state.quizPendingStart.mode !== mode || state.quizPendingStart.practice !== practice) {
+    state.quizPendingStart = { id:crypto.randomUUID(), mode, practice };
+  }
+  const session = state.quizPendingStart.id;
+  state.quizStarting = true;
+  try {
+    const result = await cloud.quizStart(session, mode, practice);
+    if (state.screen !== screen || state.mode !== mode) return;
+    if (!result || result.id !== session || result.position !== 0 || result.status !== "playing" ||
+        !Array.isArray(result.questions) || result.questions.length !== 16 || new Set(result.questions).size !== 16) {
+      throw new Error("O servidor retornou uma partida inválida. Atualize o aplicativo.");
+    }
+    const selected = result.questions.map(id => questions.find(question => question.id === id));
+    if (selected.some(question => !question)) throw new Error("As perguntas do servidor não correspondem ao aplicativo. Atualize a página.");
+    state.quizSession = session;
+    state.quizPendingStart = null;
+    beginGame(practice, selected.map(shuffleQuestionOptions));
+  } catch (error) {
+    console.error("Erro ao iniciar partida:", error);
+    if (state.screen !== screen || state.mode !== mode) return;
+    showModal(`<h2>Não foi possível iniciar</h2><p>${escapeHtml(error.message)}</p>
+      <div class="modal-actions"><button class="modal-secondary" id="cancelCloudStart">Voltar</button><button class="modal-primary" id="retryCloudStart">Tentar novamente</button></div>`);
+    document.querySelector("#cancelCloudStart").addEventListener("click", closeModal);
+    document.querySelector("#retryCloudStart").addEventListener("click", () => { closeModal(); startGame(practice); });
+  } finally {
+    state.quizStarting = false;
+  }
+}
+
+function beginGame(practice, selectedQuestions) {
   state.level = 0;
   state.score = 0;
   state.selected = null;
@@ -1379,7 +1479,7 @@ function startGame(practice = false) {
   state.gameMode = state.mode;
   state.trophyEligible = !practice;
   state.lifelines = { eliminate:true, hint:true, skips:[true, true, true] };
-  state.questions = (practice ? buildGameQuestions() : pools.flatMap((pool, index) => samplePool(pool, questionLevelCounts[index]))).map(shuffleQuestionOptions);
+  state.questions = selectedQuestions;
   state.usedIds = new Set(state.questions.map(question => question.id));
   state.screen = "game";
   renderGame();
@@ -1576,6 +1676,9 @@ function resumeQuestionTimer() {
         feedback.innerHTML = "<strong>Tempo esgotado</strong><span>Resposta errada.</span>";
       }
       document.querySelectorAll(".option").forEach(option => option.disabled = true);
+      if (typeof cloud !== "undefined" && cloud.enabled) {
+        document.querySelectorAll(".quiz-app button").forEach(button => { button.disabled = true; });
+      }
       playWrong();
       setTimeout(() => endGame("WRONG"), 1800);
     } else {
@@ -1612,6 +1715,9 @@ function startQuestionTimer() {
       state.score = currentQuestionValues().wrong;
       document.querySelector(".quiz-side-character").innerHTML = avatarMarkup("sad", true);
       document.querySelectorAll(".option").forEach(option => option.disabled = true);
+      if (typeof cloud !== "undefined" && cloud.enabled) {
+        document.querySelectorAll(".quiz-app button").forEach(button => { button.disabled = true; });
+      }
       const reference = document.querySelector(".reference");
       if (!reference) {
         const el = document.createElement("div");
@@ -1697,7 +1803,56 @@ function answerQuestion() {
   const question = state.questions[state.level];
   state.confirmed = true;
   document.querySelectorAll(".lifeline").forEach(button => { button.disabled = true; });
-  const correct = state.selected === question.correct;
+  if (typeof cloud !== "undefined" && cloud.enabled) {
+    document.querySelectorAll(".quiz-app button").forEach(button => { button.disabled = true; });
+    submitCloudAnswer(question, state.selected);
+    return;
+  }
+  applyAnswerResult(question, state.selected === question.correct);
+}
+
+async function submitCloudAnswer(question, selected, session = state.quizSession, position = state.level) {
+  try {
+    const result = await cloud.quizAnswer(session, position, question.options["ABCD".indexOf(selected)]);
+    if (state.quizSession !== session || state.level !== position || (state.screen && state.screen !== "game")) return;
+    if (!result || typeof result.correct !== "boolean" || !Number.isSafeInteger(result.balance) || result.balance < 0 ||
+        result.correct !== (selected === question.correct) ||
+        result.position !== position + Number(result.correct)) {
+      throw new Error("A resposta do servidor não corresponde à partida. Atualize o aplicativo.");
+    }
+    state.wallet = result.balance / 100;
+    applyAnswerResult(question, result.correct);
+  } catch (error) {
+    if (state.quizSession === session && state.level === position && (!state.screen || state.screen === "game")) {
+      showCloudQuizError(error, () => submitCloudAnswer(question, selected, session, position));
+    } else console.error("Erro ao confirmar resposta de partida encerrada:", error);
+  }
+}
+
+function showCloudQuizError(error, retry) {
+  console.error("Erro na partida:", error);
+  showModal(`<h2>Não foi possível continuar</h2><p>${escapeHtml(error.message)}</p>
+    <div class="modal-actions"><button class="modal-secondary" id="quitCloudQuiz">Sair da partida</button><button class="modal-primary" id="retryCloudQuiz">Tentar novamente</button></div>`);
+  document.querySelector("#retryCloudQuiz").addEventListener("click", () => { closeModal(); retry(); });
+  document.querySelector("#quitCloudQuiz").addEventListener("click", () => { closeModal(); quitCloudQuiz(); });
+}
+
+async function quitCloudQuiz() {
+  try {
+    await cloud.quizStop(state.quizSession);
+    await refreshCloudEconomy();
+    state.quizSession = null;
+    state.screen = "lobby";
+    state.level = 0;
+    state.score = 0;
+    state.selected = null;
+    renderLobby();
+  } catch (error) {
+    showCloudQuizError(error, quitCloudQuiz);
+  }
+}
+
+function applyAnswerResult(question, correct) {
   state.profile.emotion = correct ? "happy" : "sad";
   const sideCharacter = document.querySelector(".quiz-side-character");
   if (sideCharacter) {
@@ -1722,8 +1877,10 @@ function answerQuestion() {
     } else {
       const levelReward = prizes[state.level] - (prizes[state.level - 1] || 0);
       state.score = currentQuestionValues().correct;
-      state.wallet = Math.round((state.wallet + levelReward) * 100) / 100;
-      gameStorage.setItem("biblia_wallet", state.wallet);
+      if (typeof cloud === "undefined" || !cloud.enabled) {
+        state.wallet = Math.round((state.wallet + levelReward) * 100) / 100;
+        gameStorage.setItem("biblia_wallet", state.wallet);
+      }
       state.level += 1;
       if (state.level >= 16) endGame("WIN");
       else {
@@ -1772,6 +1929,10 @@ function openQuitConfirmation() {
   });
   document.querySelector("#quitToLobby").addEventListener("click", () => {
     closeModal();
+    if (typeof cloud !== "undefined" && cloud.enabled && state.quizSession) {
+      quitCloudQuiz();
+      return;
+    }
     state.screen = "lobby";
     state.level = 0;
     state.score = 0;
@@ -1922,6 +2083,14 @@ function useHint() {
 
 function useSkip(index) {
   if (state.confirmed || !state.lifelines.skips[index] || state.level === 15) return;
+  if (typeof cloud !== "undefined" && cloud.enabled) {
+    clearQuestionTimer();
+    closeHint();
+    state.confirmed = true;
+    document.querySelectorAll(".quiz-app button").forEach(button => { button.disabled = true; });
+    submitCloudSkip(index, state.questions[state.level].id);
+    return;
+  }
   let replacement;
   if (state.trophyEligible) {
     const mode = modes.find(item => item.value === state.gameMode);
@@ -1948,7 +2117,52 @@ function useSkip(index) {
   playClick();
 }
 
+async function submitCloudSkip(index, previous, session = state.quizSession, position = state.level) {
+  try {
+    const result = await cloud.quizSkip(session, position, previous);
+    if (state.quizSession !== session || state.level !== position || (state.screen && state.screen !== "game")) return;
+    const replacement = questions.find(question => question.id === result.question);
+    if (!replacement || state.usedIds.has(replacement.id) ||
+        replacement.difficulty !== state.questions[state.level].difficulty) {
+      throw new Error("A pergunta do servidor não corresponde ao aplicativo. Atualize a página.");
+    }
+    state.lifelines.skips[index] = false;
+    state.selected = null;
+    state.usedIds.add(replacement.id);
+    state.questions[state.level] = shuffleQuestionOptions(replacement);
+    renderGame();
+    playClick();
+  } catch (error) {
+    if (state.quizSession === session && state.level === position && (!state.screen || state.screen === "game")) {
+      showCloudQuizError(error, () => submitCloudSkip(index, previous, session, position));
+    } else console.error("Erro ao pular pergunta de partida encerrada:", error);
+  }
+}
+
 function endGame(reason) {
+  if (typeof cloud !== "undefined" && cloud.enabled && state.quizSession) {
+    finishCloudGame(reason);
+    return;
+  }
+  finishGame(reason);
+}
+
+async function finishCloudGame(reason) {
+  if (state.quizEnding) return;
+  state.quizEnding = true;
+  try {
+    if (reason !== "WIN") await cloud.quizStop(state.quizSession);
+    await refreshCloudEconomy();
+    state.quizSession = null;
+    finishGame(reason);
+  } catch (error) {
+    showCloudQuizError(error, () => finishCloudGame(reason));
+  } finally {
+    state.quizEnding = false;
+  }
+}
+
+function finishGame(reason) {
   clearQuestionTimer();
   const ranking = getPlayerAttempts();
   const finalScore = state.score;
@@ -1957,7 +2171,9 @@ function endGame(reason) {
   const trophyWon = reason === "WIN" && state.level === 16 && state.trophyEligible && mode &&
     state.questions.length === 16 && new Set(state.questions.map(question => question.id)).size === 16 &&
     state.questions.every((question, index) => question.difficulty === expectedLevels[index] && questionMatchesMode(question, mode));
-  const victories = trophyWon ? awardSectionVictory(state.gameMode) : null;
+  const victories = trophyWon
+    ? (typeof cloud !== "undefined" && cloud.enabled ? getLibraryData().sectionWins[state.gameMode] : awardSectionVictory(state.gameMode))
+    : null;
   gameStorage.setItem("biblia_wallet", state.wallet);
   ranking.push({
     name: state.playerName,
@@ -2096,7 +2312,7 @@ function openShop(tab = "character") {
     openCharacterCustomizer("edit");
   });
   document.querySelectorAll("[data-shop-tab]").forEach(button => button.addEventListener("click", () => openShop(button.dataset.shopTab)));
-  document.querySelectorAll(".shop-buy").forEach(button => button.addEventListener("click", () => {
+  document.querySelectorAll(".shop-buy").forEach(button => button.addEventListener("click", async () => {
     const product = products.find(item => item.id === button.dataset.product);
     if (!product || tab === "character" || tab === "paintings" || ownedProduct(product)) {
       openShop(tab);
@@ -2106,6 +2322,24 @@ function openShop(tab = "character") {
       const message = button.closest(".shop-product").querySelector(".insufficient-balance");
       message.textContent = `Desbloqueie ${product.section} para comprar este livro.`;
       message.hidden = false;
+      return;
+    }
+    if (typeof cloud !== "undefined" && cloud.enabled) {
+      const shop = document.querySelector(".shop-modal");
+      shop.inert = true;
+      button.dataset.economyOperation ||= crypto.randomUUID();
+      try {
+        await cloud.purchaseBook(product.id, button.dataset.economyOperation, Math.round(product.price * 100));
+        await refreshCloudEconomy();
+        openShop(tab);
+      } catch (error) {
+        const message = button.closest(".shop-product").querySelector(".insufficient-balance");
+        message.textContent = error.message;
+        message.hidden = false;
+        console.error("Erro ao comprar livro:", error);
+      } finally {
+        shop.inert = false;
+      }
       return;
     }
     if (state.wallet < product.price) {

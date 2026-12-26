@@ -631,6 +631,60 @@ test("dezesseis acertos creditam 43 talentos e registram a vitória", () => {
   assert.equal(ended, "WIN");
 });
 
+test("partida na nuvem reutiliza a solicitação de início após falha", async () => {
+  const questions = Array.from({ length:16 }, (_, index) => ({ id:`q${index}` }));
+  const state = { mode:"PENTATEUCH", screen:"modeSelection" };
+  const calls = [];
+  const buttons = {};
+  let started;
+  const context = vm.createContext({
+    state, questions, crypto:{ randomUUID:() => "partida" }, console:{ error() {} },
+    cloud:{ async quizStart(id, mode, practice) {
+      calls.push({ id, mode, practice });
+      if (calls.length === 1) throw new Error("rede");
+      return { id, position:0, status:"playing", questions:questions.map(question => question.id) };
+    } },
+    shuffleQuestionOptions:question => question, beginGame:(practice, selected) => { started = { practice, selected }; },
+    showModal() {}, closeModal() {}, escapeHtml:value => value,
+    document:{ querySelector:selector => buttons[selector] ||= { addEventListener() {} } }
+  });
+  vm.runInContext(section("async function startCloudGame(", "function beginGame("), context);
+  await context.startCloudGame(true);
+  assert.equal(state.quizSession, undefined);
+  await context.startCloudGame(true);
+  assert.deepEqual(calls[0], calls[1]);
+  assert.equal(state.quizSession, "partida");
+  assert.equal(started.selected.length, 16);
+});
+
+test("resposta na nuvem só credita o saldo confirmado e pode ser repetida após falha", async () => {
+  const question = { options:["A", "B", "C", "D"], correct:"B" };
+  const state = { questions:[question], level:0, selected:"B", wallet:0, quizSession:"sessão" };
+  const calls = [];
+  let retry;
+  let applied;
+  const context = vm.createContext({
+    state, console:{ error() {} }, clearQuestionTimer() {}, closeHint() {},
+    document:{ querySelectorAll:() => [] },
+    cloud:{ enabled:true, async quizAnswer(...args) {
+      calls.push(args);
+      if (calls.length === 1) throw new Error("rede");
+      return { correct:true, balance:100, position:1, status:"playing" };
+    } },
+    errorStub:(_error, again) => { retry = again; },
+    resultStub:(_question, correct) => { applied = correct; }
+  });
+  vm.runInContext(section("function answerQuestion()", "function openStopConfirmation()"), context);
+  vm.runInContext("showCloudQuizError = errorStub; applyAnswerResult = resultStub", context);
+  context.answerQuestion();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(state.wallet, 0);
+  await retry();
+  assert.equal(state.wallet, 1);
+  assert.equal(applied, true);
+  assert.deepEqual(calls, [["sessão", 0, "B"], ["sessão", 0, "B"]]);
+});
+
 test("reinício da economia apaga valores antigos uma vez sem apagar conta ou personagem", () => {
   const entries = new Map([
     ["biblia_account","conta"], ["biblia_player","jogador"], ["biblia_profile","personagem"],

@@ -8,37 +8,37 @@ let challengeErrorText = "";
 let challengeViewKey = "";
 
 function challengeId() {
-  if (cloud.enabled) return cloud.userId();
-  let id = localStorage.getItem("biblia_challenge_test_id");
-  if (!id) {
-    id = crypto.randomUUID();
-    localStorage.setItem("biblia_challenge_test_id", id);
-  }
-  return id;
-}
-
-async function localChallengeRequest(action, input) {
-  const response = await fetch("/api/desafios", {
-    method:"POST", headers:{ "Content-Type":"application/json" },
-    body:JSON.stringify({ ...input, id:challengeId(), action })
-  });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || `Erro HTTP ${response.status}`);
-  return result;
+  return cloud.userId();
 }
 
 async function challengeRequest(action, input = {}) {
-  const result = cloud.enabled ? await cloud.challenge(action, input) : await localChallengeRequest(action, input);
-  if ((action === "balance" && result.protocol !== 2) ||
+  if (!cloud.enabled) throw new Error("O Desafiar está disponível somente com uma conta conectada ao Supabase.");
+  const result = await cloud.challenge(action, action === "balance" ? input : { ...input, protocol:3 });
+  if (!result || (action === "balance" && result.protocol !== 3) ||
       (result.code && typeof result.hostId !== "string")) {
     throw new Error("O servidor de desafios está desatualizado. Reinicie o servidor e atualize todas as abas antes de continuar.");
   }
+  if (typeof state !== "undefined" && Number.isSafeInteger(result.balance) && result.balance >= 0) state.wallet = result.balance / 100;
   return result;
+}
+
+function challengePendingKey() {
+  return `meu_farol_challenge_pending:${challengeId()}`;
+}
+
+function challengePendingCreate() {
+  const value = window.localStorage.getItem(challengePendingKey());
+  if (!value) return null;
+  const pending = JSON.parse(value);
+  if (!pending || typeof pending.requestId !== "string" || !pending.input || typeof pending.input !== "object") {
+    throw new Error("A criação pendente da sala está inválida.");
+  }
+  return pending;
 }
 
 function challengePage(content) {
   app.innerHTML = `<main class="challenge-page"><header><button id="challengeHome">← Início</button><h1>Desafiar</h1></header>
-    <div class="challenge-content"><p class="challenge-notice">${cloud.enabled ? "Os créditos dos desafios são fictícios" : "Versão local de teste: os créditos são fictícios"} e separados dos seus talentos.</p>
+    <div class="challenge-content">
     <div id="challengeError" role="alert"></div>${content}</div></main>`;
   document.querySelector("#challengeError").textContent = challengeErrorText;
   document.querySelector("#challengeHome").addEventListener("click", () => {
@@ -55,7 +55,7 @@ function challengeErrorMessage(error) {
   challengeErrorText = error.message || "Não foi possível acessar o servidor local.";
   const node = document.querySelector("#challengeError");
   if (node) node.textContent = challengeErrorText;
-  console.error("Desafio local:", error);
+  console.error("Erro no Desafiar:", error);
 }
 
 async function renderChallenge() {
@@ -65,20 +65,39 @@ async function renderChallenge() {
   challengeRevision++;
   challengeErrorText = "";
   state.screen = "challenge";
-  challengePage(`<section class="challenge-card"><h2>Jogue com seus amigos</h2><p id="challengeBalance">Consultando créditos de teste…</p><div class="challenge-actions"><button id="challengeJoin">Entrar em uma sala</button><button id="challengeCreate">Criar uma sala</button></div><p>${cloud.enabled ? "Cada jogador entra com a própria conta e usa o código da sala." : "Abra cada jogador em um navegador diferente neste computador, usando o mesmo endereço."}</p></section>`);
+  if (!cloud.enabled) {
+    challengePage(`<section class="challenge-card"><h2>Desafiar indisponível</h2><p>Para participar, configure o Supabase e entre na sua conta.</p></section>`);
+    return;
+  }
+  let pending;
+  try { pending = challengePendingCreate(); }
+  catch (error) {
+    challengePage('<section class="challenge-card"><h2>Não foi possível carregar a sala pendente</h2></section>');
+    challengeErrorMessage(error);
+    return;
+  }
+  challengePage(`<section class="challenge-card"><h2>Jogue com seus amigos</h2><p id="challengeBalance">Consultando talentos…</p><div class="challenge-actions"><button id="challengeJoin">Entrar em uma sala</button><button id="challengeCreate">Criar uma sala</button>${pending ? '<button id="challengeRecover">Retomar criação pendente</button><button id="challengeDiscard">Descartar criação pendente</button>' : ""}</div><p>Cada jogador entra com a própria conta e usa o código da sala.</p></section>`);
   const join = document.querySelector("#challengeJoin");
   const create = document.querySelector("#challengeCreate");
+  const recover = document.querySelector("#challengeRecover");
+  const discard = document.querySelector("#challengeDiscard");
   join.disabled = true;
   create.disabled = true;
+  if (recover) recover.disabled = true;
+  if (discard) discard.disabled = true;
   join.addEventListener("click", challengeJoinForm);
   create.addEventListener("click", challengeCreateForm);
+  recover?.addEventListener("click", retryChallengeCreation);
+  discard?.addEventListener("click", discardChallengeCreation);
   try {
     const result = await challengeRequest("balance");
     const balance = document.querySelector("#challengeBalance");
     if (balance && document.querySelector("#challengeJoin") === join) {
-      balance.textContent = `Créditos de teste: ${formatTalents(result.balance / 100)}`;
+      balance.textContent = `Talentos: ${formatTalents(result.balance / 100)}`;
       join.disabled = false;
-      create.disabled = false;
+      create.disabled = Boolean(pending);
+      if (recover) recover.disabled = false;
+      if (discard) discard.disabled = false;
     }
   } catch (error) { challengeErrorMessage(error); }
 }
@@ -143,9 +162,9 @@ function challengeJoinForm() {
 }
 
 function challengeCreateForm() {
-  const sections = modes.filter(mode => mode.books);
+  const sections = modes.filter(mode => mode.books && state.unlockedModes.includes(mode.value));
   challengePage(`<section class="challenge-card"><h2>Criar uma sala</h2>
-    <p>Custo de criação: 50 créditos de teste. Até três jogadores: prêmio integral para o primeiro; a partir de quatro: 50%, 35% e 15%. Empates dividem os prêmios das posições.</p>
+    <p>Custo de criação: 50 talentos. Até três jogadores: prêmio integral para o primeiro; a partir de quatro: 50%, 35% e 15%. Empates dividem os prêmios das posições.</p>
     <form id="challengeSetup">
       ${challengePlayerIdentity()}
       <label>Taxa de cada jogador (0 a 100)<input name="fee" type="number" min="0" max="100" step="0.01" value="0" required></label>
@@ -200,7 +219,7 @@ function challengeQuestionForm(settings) {
       ${["A","B","C","D"].map((letter, option) => `<label>Opção ${letter}<input name="option-${index}-${option}" maxlength="250" required></label>`).join("")}
       <label>Resposta correta<select name="correct-${index}">${["A","B","C","D"].map((letter, option) => `<option value="${option}">${letter}</option>`).join("")}</select></label>
     </fieldset>`).join("")}
-    <div class="challenge-actions"><button type="button" id="challengeBack">Voltar</button><button>Criar sala · 50 créditos de teste</button></div></form></section>`);
+    <div class="challenge-actions"><button type="button" id="challengeBack">Voltar</button><button>Criar sala · 50 talentos</button></div></form></section>`);
   document.querySelector("#challengeBack").addEventListener("click", challengeCreateForm);
   document.querySelector("#challengeQuestions").addEventListener("submit", event => {
     event.preventDefault();
@@ -217,7 +236,51 @@ function challengeQuestionForm(settings) {
 async function challengeCreate(settings, items) {
   const numerals = ["I","II","III","IV","V","VI","VII","VIII","IX","X"];
   const level = numerals.indexOf(playerTrophyProgress(getLibraryData()).level) + 1;
-  await challengeAction("create", { ...settings, level, questions:items, avatar:challengeProfile() });
+  try {
+    const input = { ...settings, level, questions:items, avatar:challengeProfile() };
+    const pending = challengePendingCreate();
+    if (pending) {
+      challengeErrorMessage(new Error("Existe uma criação pendente. Volte e selecione Retomar criação pendente."));
+      return;
+    }
+    window.localStorage.setItem(challengePendingKey(), JSON.stringify({ requestId:crypto.randomUUID(), input }));
+    await retryChallengeCreation();
+  } catch (error) {
+    challengeErrorMessage(error);
+  }
+}
+
+async function retryChallengeCreation() {
+  try {
+    const pending = challengePendingCreate();
+    if (!pending) throw new Error("Não há criação de sala pendente.");
+    const result = await challengeAction("create", { ...pending.input, requestId:pending.requestId });
+    if (result?.code || result?.cancelled) window.localStorage.removeItem(challengePendingKey());
+  } catch (error) {
+    challengeErrorMessage(error);
+  }
+}
+
+async function discardChallengeCreation() {
+  if (challengeBusy) return;
+  challengeBusy = true;
+  const buttons = Array.from(document.querySelectorAll(".challenge-card button"))
+    .map(button => ({ button, disabled:button.disabled }));
+  buttons.forEach(({ button }) => { button.disabled = true; });
+  try {
+    const pending = challengePendingCreate();
+    if (!pending) throw new Error("Não há criação de sala pendente.");
+    const result = await cloud.cancelPendingChallenge(pending.requestId);
+    if (typeof result?.created !== "boolean") throw new Error("Resposta inválida ao descartar a criação.");
+    if (result.created) throw new Error("A sala já foi criada. Retome a criação para acessá-la.");
+    window.localStorage.removeItem(challengePendingKey());
+    await renderChallenge();
+  } catch (error) {
+    challengeErrorMessage(error);
+    buttons.forEach(({ button, disabled }) => { button.disabled = disabled; });
+  } finally {
+    challengeBusy = false;
+  }
 }
 
 async function challengeAction(action, input = {}) {
@@ -248,7 +311,7 @@ async function challengeAction(action, input = {}) {
       challengeErrorText = "";
       state.screen = "lobby";
       renderLobby();
-      return;
+      return result;
     }
     challengeErrorText = "";
     const errorNode = document.querySelector("#challengeError");
@@ -257,6 +320,7 @@ async function challengeAction(action, input = {}) {
     challengeState = result;
     challengeRenderRoom();
     if (!challengeTimer) challengeTimer = setInterval(challengePoll, cloud.enabled ? 500 : 250);
+    return result;
   } catch (error) {
     if (revision === challengeRevision && state.screen === "challenge") challengeErrorMessage(error);
   } finally {
@@ -415,7 +479,7 @@ function challengeRenderRoom() {
         ? `<p class="challenge-own-status ${ownPlayer.ready ? "confirmed" : "pending"}">Sua presença: <strong>${ownPlayer.ready ? "Confirmado" : "Falta confirmar"}</strong></p>`
         : "";
     body = `<h2>Sala</h2><p>Compartilhe o código com seus convidados.</p>
-      <p>Jogadores: ${room.players.length}/${room.capacity} · Taxa: ${formatTalents(room.fee / 100)} créditos de teste</p>
+      <p>Jogadores: ${room.players.length}/${room.capacity} · Taxa: ${formatTalents(room.fee / 100)} talentos</p>
       ${challengeRanking(room.players, null, room.host, true, creatorId)}
       <p>${confirmedCount} de ${room.players.length} jogadores confirmaram presença.</p>
       ${ownStatus}
@@ -438,7 +502,7 @@ function challengeRenderRoom() {
   } else {
     const podium = room.players.slice(0, 3).map((player, index) => ({ player, index })).reverse()
       .filter(({ index }) => index >= 3 - reveal);
-    body = `<h2>Resultado final</h2><p>Prêmios em créditos de teste</p>
+    body = `<h2>Resultado final</h2><p>Prêmios em talentos</p>
       <div class="challenge-podium">${podium.map(({ player, index }) => `<article><span>${index + 1}º lugar</span>
       <i class="challenge-avatar">${challengeAvatar(player.avatar)}</i><strong>${escapeHtml(player.name)}</strong>
       <b>${player.score} pontos · ♛ ${formatTalents((room.awards?.[player.id] || 0) / 100)}</b></article>`).join("")}</div>
@@ -446,7 +510,7 @@ function challengeRenderRoom() {
   }
   challengePage(`<section class="challenge-card"><div class="challenge-room-header">
     <div class="challenge-room-code"><span>Sala</span><strong>${escapeHtml(room.code)}</strong><button id="challengeCopyCode" type="button" aria-label="Copiar código da sala">Copiar</button></div>
-    <strong class="challenge-room-balance">♛ ${formatTalents(room.balance / 100)} créditos de teste</strong>
+    <strong class="challenge-room-balance">♛ ${formatTalents(room.balance / 100)} talentos</strong>
   </div>${body}</section>`);
   document.querySelector("#challengeCopyCode")?.addEventListener("click", event => copyChallengeRoomCode(room.code, event.currentTarget));
   document.querySelector("#challengeReady")?.addEventListener("click", () => challengeAction("ready", { code:room.code }));

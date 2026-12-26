@@ -100,8 +100,7 @@ test("sala de espera mostra status individual de confirmação", () => {
   const context = vm.createContext({
     escapeHtml:value => value,
     avatarMarkup:() => '<div class="svg-avatar"></div>',
-    cloud:{ enabled:false },
-    localStorage:{ getItem:() => "host" }
+    cloud:{ enabled:true, userId:() => "host" }
   });
   vm.runInContext(source, context);
   context.players = [
@@ -131,12 +130,85 @@ test("classificação e pódio mostram posições sequenciais mesmo com empate",
 test("servidor antigo é detectado antes de criar ou entrar em uma sala", async () => {
   const source = fs.readFileSync(path.join(__dirname, "..", "challenge.js"), "utf8");
   const context = vm.createContext({
-    cloud:{ enabled:false },
-    localStorage:{ getItem:() => "player" },
-    fetch:async () => ({ ok:true, json:async () => ({ balance:100000 }) })
+    cloud:{ enabled:true, challenge:async () => ({ balance:100000 }) }
   });
   vm.runInContext(source, context);
   await assert.rejects(vm.runInContext('challengeRequest("balance")', context), /servidor de desafios está desatualizado/i);
+});
+
+test("Desafiar envia protocolo de talentos e atualiza o saldo", async () => {
+  const source = fs.readFileSync(path.join(__dirname, "..", "challenge.js"), "utf8");
+  const calls = [];
+  const state = { wallet:0 };
+  const context = vm.createContext({
+    state, cloud:{ enabled:true, async challenge(action, input) {
+      calls.push({ action, input:JSON.parse(JSON.stringify(input)) });
+      return action === "balance" ? { protocol:3, balance:1234 } : { code:"123456", hostId:"ana", balance:1000 };
+    } }
+  });
+  vm.runInContext(source, context);
+  await vm.runInContext('challengeRequest("balance")', context);
+  assert.equal(state.wallet, 12.34);
+  await vm.runInContext('challengeRequest("join", { code:"123456" })', context);
+  assert.deepEqual(calls[1], { action:"join", input:{ code:"123456", protocol:3 } });
+  assert.equal(state.wallet, 10);
+});
+
+test("criação pendente conserva o identificador após falha e recuperação", async () => {
+  const source = fs.readFileSync(path.join(__dirname, "..", "challenge.js"), "utf8");
+  const entries = new Map();
+  const calls = [];
+  const context = vm.createContext({
+    window:{ localStorage:{
+      getItem:key => entries.get(key) || null,
+      setItem:(key, value) => entries.set(key, value),
+      removeItem:key => entries.delete(key)
+    } },
+    cloud:{ enabled:true, userId:() => "ana" },
+    state:{ profile:{ sex:"female" } },
+    crypto:{ randomUUID:() => "id-persistente" },
+    playerTrophyProgress:() => ({ level:"I" }), getLibraryData:() => ({}), console
+  });
+  vm.runInContext(source, context);
+  context.actionStub = async (action, input) => {
+    calls.push({ action, input:JSON.parse(JSON.stringify(input)) });
+    return calls.length === 1 ? undefined : { code:"123456" };
+  };
+  vm.runInContext("challengeAction = actionStub", context);
+  await vm.runInContext('challengeCreate({ kind:"custom" }, [{ text:"teste" }])', context);
+  assert.equal(entries.size, 1);
+  await vm.runInContext("retryChallengeCreation()", context);
+  assert.deepEqual(calls[1], calls[0]);
+  assert.equal(calls[0].input.requestId, "id-persistente");
+  assert.equal(entries.size, 0);
+});
+
+test("descarte de criação preserva a recuperação se a sala já existe", async () => {
+  const source = fs.readFileSync(path.join(__dirname, "..", "challenge.js"), "utf8");
+  const entries = new Map([["meu_farol_challenge_pending:ana", JSON.stringify({ requestId:"pedido", input:{} })]]);
+  const errors = [];
+  let created = true;
+  const context = vm.createContext({
+    window:{ localStorage:{ getItem:key => entries.get(key) || null, removeItem:key => entries.delete(key) } },
+    cloud:{ userId:() => "ana", cancelPendingChallenge:async () => ({ created }) },
+    document:{ querySelectorAll:() => [], querySelector:() => null }, console:{ error() {} },
+    errorStub:error => errors.push(error.message), renderStub:async () => {}
+  });
+  vm.runInContext(source, context);
+  vm.runInContext("challengeErrorMessage = errorStub; renderChallenge = renderStub", context);
+  await vm.runInContext("discardChallengeCreation()", context);
+  assert.equal(entries.size, 1);
+  assert.match(errors[0], /já foi criada/i);
+  created = false;
+  await vm.runInContext("discardChallengeCreation()", context);
+  assert.equal(entries.size, 0);
+});
+
+test("Desafiar não usa a carteira local sem Supabase", async () => {
+  const source = fs.readFileSync(path.join(__dirname, "..", "challenge.js"), "utf8");
+  const context = vm.createContext({ cloud:{ enabled:false } });
+  vm.runInContext(source, context);
+  await assert.rejects(vm.runInContext('challengeRequest("balance")', context), /somente com uma conta conectada ao Supabase/i);
 });
 
 test("participante vê o status da própria presença em destaque", () => {
