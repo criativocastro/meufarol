@@ -546,7 +546,7 @@ function bindTopNav() {
   document.querySelector("#navPerformance").addEventListener("click", navigate(renderPerformance));
   document.querySelector("#navLibrary").addEventListener("click", navigate(renderLibrary));
   document.querySelector("#navAchievements").addEventListener("click", navigate(() => {
-    renderLibrary();
+    renderLibrary("achievements");
     document.querySelector("#trophyShelf").scrollIntoView({ behavior:"smooth", block:"start" });
   }));
   document.querySelector("#shopButton").addEventListener("click", navigate(() => openShop()));
@@ -589,8 +589,10 @@ function renderLobby() {
                 <select id="roundMode" aria-labelledby="roundSetupTitle">
                   ${modeOptionDetails.map(([value,name]) => `<option value="${value}" ${state.mode === value ? "selected" : ""} ${state.unlockedModes.includes(value) ? "" : "disabled"}>${escapeHtml(name)}${state.unlockedModes.includes(value) ? "" : " · bloqueado"}</option>`).join("")}
                 </select>
-                <button class="round-confirm" id="confirmMode" type="button">Iniciar →</button>
-                <button class="round-cancel" id="cancelModeSelection" type="button">Cancelar</button>
+                <div class="round-setup-actions">
+                  <button class="round-confirm" id="confirmMode" type="button">Iniciar</button>
+                  <button class="round-cancel" id="cancelModeSelection" type="button">Cancelar</button>
+                </div>
               </div>
             </section>
             <button class="hero-start" id="startGame" type="button" aria-expanded="false" aria-controls="roundSetup">Nova Rodada</button>
@@ -1615,10 +1617,9 @@ function renderGame() {
             </div>
             <div class="quiz-lifeline-area">
               <div class="lifelines" aria-label="Ajudas">
-                ${state.lifelines.skips.map((available, index) => `<button class="lifeline" data-skip="${index}" ${!available || state.level === 15 ? "disabled" : ""}><span>»</span><small>Pular ${index + 1}</small></button>`).join("")}
+                ${state.lifelines.skips.map((available, index) => `<button class="lifeline" data-skip="${index}" ${!available || state.level === 15 ? "disabled" : ""}><span>»</span><small>Pulo ${index + 1}</small></button>`).join("")}
                 <button class="lifeline" id="hintLifeline" ${!state.lifelines.hint || state.level === 15 ? "disabled" : ""}><span>⌛</span><small>Dica</small></button>
                 <button class="lifeline" id="eliminateLifeline" ${!state.lifelines.eliminate ? "disabled" : ""}><span>◉</span><small>Eliminar</small></button>
-                <div class="question-timer hidden" id="questionTimer" role="timer" aria-label="Cronômetro" aria-hidden="true"><span>30</span></div>
               </div>
               <div class="quiz-character-feedback" id="characterFeedback" role="status"></div>
             </div>
@@ -1677,11 +1678,8 @@ function updateQuestionExpression() {
   if (avatar && avatar.dataset.emotion !== emotion) avatar.outerHTML = avatarMarkup(emotion, true);
 }
 
-function updateQuestionTimer(timer) {
+function updateQuestionTimer() {
   const urgent = state.secondsLeft < 10;
-  timer.className = `question-timer ${urgent ? "urgent" : "running"}`;
-  timer.removeAttribute("aria-hidden");
-  timer.innerHTML = `<span>${state.secondsLeft}</span>`;
   const bottomTimer = document.querySelector("#questionBottomTimer");
   const bottomFill = document.querySelector("#questionBottomTimerFill");
   const bottomValue = document.querySelector("#questionBottomTimerValue");
@@ -1696,14 +1694,14 @@ function updateQuestionTimer(timer) {
 
 function resumeQuestionTimer() {
   clearQuestionTimer();
-  const timer = document.querySelector("#questionTimer");
-  if (!timer || state.confirmed) return;
-  updateQuestionTimer(timer);
+  if (state.confirmed) return;
+  if (!document.querySelector("#questionBottomTimer")) return;
+  updateQuestionTimer();
   updateQuestionExpression();
   const tick = () => {
     if (state.confirmed) return;
     state.secondsLeft -= 1;
-    updateQuestionTimer(timer);
+    updateQuestionTimer();
     updateQuestionExpression();
     playTick();
     if (state.secondsLeft <= 0) {
@@ -1741,21 +1739,17 @@ function startQuestionTimer() {
   clearQuestionTimer();
   state.secondsLeft = 30;
   let wait = 5;
-  const timer = document.querySelector("#questionTimer");
   const bottomTimer = document.querySelector("#questionBottomTimer");
   if (bottomTimer) {
     bottomTimer.classList.add("hidden");
     bottomTimer.setAttribute("aria-hidden", "true");
   }
-  if (!timer) return;
-  timer.className = "question-timer hidden";
-  timer.setAttribute("aria-hidden", "true");
-  timer.innerHTML = "<span>30</span>";
+  if (!bottomTimer) return;
 
   const countdownTick = () => {
     if (state.confirmed) return;
     state.secondsLeft -= 1;
-    updateQuestionTimer(timer);
+    updateQuestionTimer();
     updateQuestionExpression();
     playTick();
     if (state.secondsLeft <= 0) {
@@ -1791,7 +1785,7 @@ function startQuestionTimer() {
       scheduleQuestionTick(waitTick);
       return;
     }
-    updateQuestionTimer(timer);
+    updateQuestionTimer();
     scheduleQuestionTick(countdownTick);
   };
   scheduleQuestionTick(waitTick);
@@ -1826,30 +1820,42 @@ function bindGameEvents() {
   document.querySelector("#quizSound")?.addEventListener("click", toggleSound);
 }
 
-function openConfirmation() {
-  if (!state.selected || state.confirmed) return;
+function showGameConfirmation({ label, title, detail = "", cancelId, cancelText, confirmId, confirmText, onCancel, onConfirm }) {
   const quizApp = document.querySelector(".quiz-app");
   if (quizApp?.classList) quizApp.classList.add("answer-confirming");
   const confirmation = document.createElement("div");
   confirmation.className = "answer-confirmation";
   confirmation.setAttribute("role", "group");
-  confirmation.setAttribute("aria-label", "Confirmação de resposta");
+  confirmation.setAttribute("aria-label", label);
   confirmation.innerHTML = `
-    <strong>Confirma?</strong>
+    <strong>${title}</strong>
+    ${detail ? `<p>${detail}</p>` : ""}
     <div class="answer-confirmation-actions">
-      <button type="button" class="modal-secondary" id="cancelConfirm">Não</button>
-      <button type="button" class="modal-primary" id="answerNow">Sim</button>
+      <button type="button" class="modal-secondary" id="${cancelId}">${cancelText}</button>
+      <button type="button" class="modal-primary" id="${confirmId}">${confirmText}</button>
     </div>
   `;
-  document.querySelector(".quiz-side-panel .lifelines").appendChild(confirmation);
+  document.querySelector(".quiz-lifeline-area").appendChild(confirmation);
   state.confirmationExpressionActive = true;
   updateQuestionExpression();
-  document.querySelector("#cancelConfirm").addEventListener("click", () => {
-    closeModal();
-  });
-  document.querySelector("#answerNow").addEventListener("click", () => {
-    closeModal();
-    answerQuestion();
+  document.querySelector(`#${cancelId}`).addEventListener("click", onCancel);
+  document.querySelector(`#${confirmId}`).addEventListener("click", onConfirm);
+}
+
+function openConfirmation() {
+  if (!state.selected || state.confirmed) return;
+  showGameConfirmation({
+    label:"Confirmação de resposta",
+    title:"Confirma?",
+    cancelId:"cancelConfirm",
+    cancelText:"Não",
+    confirmId:"answerNow",
+    confirmText:"Sim",
+    onCancel:closeModal,
+    onConfirm() {
+      closeModal();
+      answerQuestion();
+    }
   });
 }
 
@@ -1948,24 +1954,26 @@ function applyAnswerResult(question, correct) {
 }
 
 function openStopConfirmation() {
-  clearQuestionTimer();
-  const guaranteed = currentQuestionValues().stop;
-  showModal(`
-    <h2>Deseja parar?</h2>
-    <p>Você levará <strong>${guaranteed.toLocaleString("pt-BR")} talentos</strong> garantidos.</p>
-    <div class="modal-actions">
-      <button class="modal-secondary" id="cancelStop">Continuar</button>
-      <button class="modal-primary" id="stopNow">Parar agora</button>
-    </div>
-  `);
-  document.querySelector("#cancelStop").addEventListener("click", () => {
-    closeModal();
-    resumeQuestionTimer();
-  });
-  document.querySelector("#stopNow").addEventListener("click", () => {
-    closeModal();
-    state.score = guaranteed;
-    endGame("STOP");
+  const values = currentQuestionValues();
+  const guaranteed = values.stop;
+  const talentLabel = amount => `${amount.toLocaleString("pt-BR")} ${amount === 1 ? "talento" : "talentos"}`;
+  showGameConfirmation({
+    label:"Confirmação para parar a partida",
+    title:"Deseja parar?",
+    detail:`Se parar = <strong>${talentLabel(guaranteed)}</strong><br>Se acertar = <strong>${talentLabel(values.correct)}</strong>`,
+    cancelId:"cancelStop",
+    cancelText:"Continuar",
+    confirmId:"stopNow",
+    confirmText:"Parar agora",
+    onCancel() {
+      closeModal();
+    },
+    onConfirm() {
+      clearQuestionTimer();
+      closeModal();
+      state.score = guaranteed;
+      endGame("STOP");
+    }
   });
 }
 
@@ -2000,7 +2008,7 @@ function openQuitConfirmation() {
 function useEliminate() {
   if (state.confirmed || !state.lifelines.eliminate) return;
   const question = state.questions[state.level];
-  const timer = document.querySelector("#questionTimer");
+  const timer = document.querySelector("#questionBottomTimer");
   const weights = eliminationWeights[question.difficulty - 1];
   let draw = Math.random() * weights.reduce((sum, weight) => sum + weight, 0);
   const eliminations = weights.findIndex(weight => {
@@ -2022,7 +2030,7 @@ function useEliminate() {
     <p id="rouletteResult" role="status">A roleta está girando...</p>
   `);
   const result = document.querySelector("#rouletteResult");
-  const sameQuestion = () => !state.confirmed && state.questions[state.level] === question && document.querySelector("#questionTimer") === timer;
+  const sameQuestion = () => !state.confirmed && state.questions[state.level] === question && document.querySelector("#questionBottomTimer") === timer;
   const resumeAfterElimination = () => {
     state.helpExpressionActive = false;
     updateQuestionExpression();

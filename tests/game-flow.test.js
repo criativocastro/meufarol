@@ -5,6 +5,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const source = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
+const stylesSource = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8");
 const section = (start, end) => {
   const first = source.indexOf(start);
   const last = source.indexOf(end, first);
@@ -40,13 +41,35 @@ test("nova rodada usa seleção na faixa inicial e confirmação de resposta com
   assert.match(source, /id="roundMode" aria-labelledby="roundSetupTitle"/);
   assert.doesNotMatch(source, />Modo da partida<\/label>/);
   assert.match(source, /id="confirmMode"[^>]*>Iniciar/);
-  assert.match(source, /<strong>Confirma\?<\/strong>/);
-  assert.match(source, /id="cancelConfirm">Não<\/button>/);
-  assert.match(source, /id="answerNow">Sim<\/button>/);
+  assert.match(source, /title:"Confirma\?"/);
+  assert.match(source, /cancelId:"cancelConfirm",[\s\S]*cancelText:"Não"/);
+  assert.match(source, /confirmId:"answerNow",[\s\S]*confirmText:"Sim"/);
+  assert.match(source, /class="round-setup-actions">[\s\S]*id="confirmMode"[^>]*>Iniciar<\/button>[\s\S]*id="cancelModeSelection"[^>]*>Cancelar/);
+  assert.doesNotMatch(source, />Iniciar →<\/button>/);
+  assert.doesNotMatch(source, /id="questionTimer"/);
   assert.doesNotMatch(source, /<span class="play-icon">/);
   assert.match(source, /id="questionBottomTimer"/);
+  assert.match(source, /<small>Pulo \$\{index \+ 1\}<\/small>/);
   assert.doesNotMatch(source, /<small>Tempo<\/small>/);
   assert.doesNotMatch(source, /Compartilhar resultado/);
+  assert.match(stylesSource, /\.round-setup-controls \{ width:min\(48%,360px\); display:grid; grid-template-columns:minmax\(0,1fr\)/);
+  assert.match(stylesSource, /\.round-setup-actions \{ width:min\(100%,260px\); display:grid; grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+  assert.match(stylesSource, /\.round-confirm, \.round-cancel \{[\s\S]*border-radius:12px/);
+  assert.match(stylesSource, /\.round-confirm \{[^}]*background:#00A8E8/);
+  assert.match(stylesSource, /\.round-cancel \{[^}]*background:#F1F4F8/);
+  assert.match(stylesSource, /\.quiz-side-panel \.confirm-button \{[\s\S]*background:linear-gradient\(180deg,#42C6F2/);
+  assert.match(stylesSource, /\.quiz-side-panel \.stop-button \{[\s\S]*background:#FCE4E4!important/);
+  assert.match(stylesSource, /@media \(hover:hover\) and \(pointer:fine\) \{[\s\S]*\.quiz-side-panel \.stop-button:hover:not\(:disabled\)[\s\S]*background:#F8CACA!important/);
+  assert.match(stylesSource, /\.quiz-side-panel \.decision button \{[^}]*height:var\(--decision-height\)/);
+  assert.match(stylesSource, /\.answer-confirmation-actions button \{[\s\S]*height:var\(--decision-height\)/);
+  assert.match(stylesSource, /\.quiz-app\.answer-confirming \.confirm-button \{[\s\S]*opacity:\.35!important/);
+  assert.match(stylesSource, /\.quiz-side-panel \.lifelines \{[\s\S]*grid-template-columns:repeat\(6,minmax\(0,1fr\)\)/);
+  assert.match(stylesSource, /\.quiz-side-panel #hintLifeline \{ grid-column:2 \/ span 2; grid-row:2; \}/);
+  assert.match(stylesSource, /\.quiz-side-panel #eliminateLifeline \{ grid-column:4 \/ span 2; grid-row:2; \}/);
+  assert.match(stylesSource, /\.quiz-lifeline-area > \.answer-confirmation \{ grid-area:1 \/ 1; \}/);
+  assert.match(stylesSource, /\.answer-confirmation #answerNow \{[^}]*background:#FFE082/);
+  assert.match(stylesSource, /\.answer-confirmation #cancelStop,[\s\S]*\.answer-confirmation #stopNow \{[\s\S]*background:linear-gradient\(180deg,rgba\(25,73,122,\.98\),rgba\(11,43,79,\.98\)\)/);
+  assert.match(stylesSource, /\.lobby-character \{[\s\S]*height:100%; z-index:7/);
 });
 
 test("seleção da nova rodada começa no último modo sem abrir opções automaticamente", () => {
@@ -142,13 +165,14 @@ test("guia é uma área de navegação com tópicos inicialmente recolhidos", ()
   assert.doesNotMatch(app.innerHTML, /<details[^>]*\bopen\b|modal-backdrop/);
 });
 
-test("biblioteca começa na coleção sem o cenário ilustrado", () => {
+test("biblioteca e conquistas mantêm o menu superior visível", () => {
   const renderCode = librarySource.slice(
-    librarySource.indexOf("function renderLibrary()"),
+    librarySource.indexOf("function renderLibrary("),
     librarySource.indexOf("async function openStudyBook(")
   );
   const handlers = {};
   const app = { innerHTML:"" };
+  let bound = 0;
   const context = vm.createContext({
     state:{ screen:"lobby", wallet:0, unlockedModes:["PENTATEUCH"] },
     data:null,
@@ -161,7 +185,8 @@ test("biblioteca começa na coleção sem o cenário ilustrado", () => {
     escapeHtml:value => value,
     bookSectionUnlocked:() => true,
     renderLobby() {}, openShop() {}, openStudyBook() {},
-    topNavMarkup:() => "", bindTopNav() {},
+    topNavMarkup:active => `<nav class="top-nav">${active}</nav>`,
+    bindTopNav() { bound++; },
     app,
     document:{
       querySelector(selector) {
@@ -173,7 +198,11 @@ test("biblioteca começa na coleção sem o cenário ilustrado", () => {
   });
   vm.runInContext(`${renderCode}; renderLibrary();`, context);
   assert.match(app.innerHTML, /COLEÇÃO/);
-  assert.doesNotMatch(app.innerHTML, /class="top-nav"|class="library-header"/);
+  assert.match(app.innerHTML, /<nav class="top-nav">library<\/nav>[\s\S]*<section class="library-content">/);
+  vm.runInContext("renderLibrary('achievements');", context);
+  assert.match(app.innerHTML, /<nav class="top-nav">achievements<\/nav>[\s\S]*<section class="library-content">/);
+  assert.equal(bound, 2);
+  assert.match(stylesSource, /\.top-nav \{[\s\S]*position:sticky; top:0; z-index:60/);
   assert.doesNotMatch(app.innerHTML, /office-scene|office-avatar|office-background|office-trophy-row/);
 });
 
@@ -441,7 +470,7 @@ for (const seconds of [20, 9]) {
         createElement:() => confirmation,
         querySelector(selector) {
           if (selector === ".quiz-side-character .svg-avatar") return avatar;
-          if (selector === ".quiz-side-panel .lifelines") return { appendChild(element) { assert.equal(element, confirmation); } };
+          if (selector === ".quiz-lifeline-area") return { appendChild(element) { assert.equal(element, confirmation); } };
           if (selector === ".answer-confirmation") return confirmation;
           if (selector === ".modal-backdrop") return null;
           return { addEventListener(_event, fn) { handlers[selector] = fn; } };
@@ -450,7 +479,7 @@ for (const seconds of [20, 9]) {
     });
     vm.runInContext(
       section("function updateQuestionExpression()", "function updateQuestionTimer(") +
-      section("function openConfirmation()", "function answerQuestion()") +
+      section("function showGameConfirmation(", "function answerQuestion()") +
       section("function closeModal()", "function openShop("),
       context
     );
@@ -527,13 +556,23 @@ for (const resumed of [false, true]) {
   test(`tempo esgotado segue o valor de erro${resumed ? " após retomada" : ""}`, () => {
     let tick;
     let finished;
-    const timer = { setAttribute() {}, removeAttribute() {} };
+    const timerAttributes = {};
+    const timer = {
+      style:{},
+      classList:{ add() {} },
+      setAttribute(name, value) { timerAttributes[name] = value; },
+      removeAttribute() {}
+    };
+    const timerFill = { style:{} };
+    const timerValue = { textContent:"" };
     const state = { level:8, score:11, confirmed:false, profile:{} };
     const context = vm.createContext({
       state, prizes,
       document:{
         querySelector(selector) {
-          if (selector === "#questionTimer") return timer;
+          if (selector === "#questionBottomTimer") return timer;
+          if (selector === "#questionBottomTimerFill") return timerFill;
+          if (selector === "#questionBottomTimerValue") return timerValue;
           if (selector === ".quiz-side-character") return {};
           if (selector === ".reference") return {};
           return null;
@@ -551,7 +590,7 @@ for (const resumed of [false, true]) {
       setTimeout(callback) { finished = callback; },
       endGame(reason) { assert.equal(reason, "WRONG"); }
     });
-    vm.runInContext(valuesCode + section("function updateQuestionTimer(timer)", "function bindGameEvents()"), context);
+    vm.runInContext(valuesCode + section("function updateQuestionTimer()", "function bindGameEvents()"), context);
     if (resumed) {
       state.secondsLeft = 1;
       context.resumeQuestionTimer();
@@ -564,6 +603,9 @@ for (const resumed of [false, true]) {
     assert.equal(state.score, 5);
     assert.equal(state.confirmed, true);
     assert.equal(typeof finished, "function");
+    assert.equal(timerFill.style.width, "0%");
+    assert.equal(timerValue.textContent, "0s");
+    assert.equal(timerAttributes["aria-valuenow"], "0");
     finished();
   });
 }
@@ -592,7 +634,7 @@ for (const eliminations of [0, 1, 2, 3]) {
       eliminationWeights:[Array.from({ length:4 }, (_, i) => Number(i === eliminations))],
       document:{
         querySelector(selector) {
-          if (selector === "#questionTimer") return timer;
+          if (selector === "#questionBottomTimer") return timer;
           if (selector === "#eliminateLifeline") return {};
           if (selector === "#rouletteResult") return result;
           if (selector === "#confirmAnswer") return confirmButton;
@@ -671,18 +713,40 @@ test("resposta e parada usam os valores anunciados", () => {
 
   const handlers = {};
   const state = { level:1, score:1 };
+  let confirmation;
   let ended;
+  let clearCount = 0;
+  let resumeCount = 0;
   const context = vm.createContext({
     state, prizes,
     document:{ querySelector:selector => ({ addEventListener(_event, fn) { handlers[selector] = fn; } }) },
-    clearQuestionTimer() {}, showModal() {}, closeModal() {},
+    clearQuestionTimer() { clearCount++; },
+    showGameConfirmation(options) {
+      confirmation = options;
+      handlers[`#${options.cancelId}`] = options.onCancel;
+      handlers[`#${options.confirmId}`] = options.onConfirm;
+    },
+    closeModal() {},
+    resumeQuestionTimer() { resumeCount++; },
     endGame(reason) { ended = reason; }
   });
   vm.runInContext(valuesCode + section("function openStopConfirmation()", "function openQuitConfirmation()"), context);
   context.openStopConfirmation();
+  assert.equal(clearCount, 0);
+  assert.equal(confirmation.label, "Confirmação para parar a partida");
+  assert.equal(confirmation.title, "Deseja parar?");
+  assert.match(confirmation.detail, /Se parar = <strong>1 talento<\/strong>/);
+  assert.match(confirmation.detail, /Se acertar = <strong>2 talentos<\/strong>/);
+  assert.equal(confirmation.cancelText, "Continuar");
+  assert.equal(confirmation.confirmText, "Parar agora");
+  handlers["#cancelStop"]();
+  assert.equal(clearCount, 0);
+  assert.equal(resumeCount, 0);
+  context.openStopConfirmation();
   handlers["#stopNow"]();
   assert.equal(state.score, 1);
   assert.equal(ended, "STOP");
+  assert.equal(clearCount, 1);
 });
 
 test("dezesseis acertos creditam 43 talentos e registram a vitória", () => {

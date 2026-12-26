@@ -169,13 +169,14 @@ function renderPerformance() {
   bindTopNav();
 }
 
-function renderLibrary() {
+function renderLibrary(active = "library") {
   state.screen = "library";
   const data = getLibraryData();
   const ownedBooks = bibleBooks.filter(book => data.books.includes(book.id));
   const trophyModes = modes.filter(mode => mode.books).concat(modes.filter(mode => ["AT","NT","ALL"].includes(mode.value)));
   app.innerHTML = `
     <main class="library-app">
+      ${topNavMarkup(active)}
       <section class="library-content">
         <section class="library-shelves">
           <header><div><span>COLEÇÃO</span><h2>Estante de livros</h2></div><strong>${ownedBooks.length}/66 livros</strong></header>
@@ -210,6 +211,7 @@ function renderLibrary() {
       </section>
     </main>
   `;
+  bindTopNav();
   document.querySelectorAll(".library-book").forEach(button => button.addEventListener("click", () => openStudyBook(button.dataset.book)));
 }
 

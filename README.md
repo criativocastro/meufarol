@@ -66,7 +66,7 @@ A tela inicial mostra o personagem personalizado e oferece atalhos para editá-l
 
 O nome e o ícone BibliaPlay no menu retornam ao início. O menu permanece visível nas áreas de navegação; durante uma partida, é necessário confirmar a saída. **Nova Rodada** abre a seleção de modo na faixa inicial, já exibindo o último modo jogado pela conta sem abrir automaticamente a lista de opções; o modo pode ser alterado ao clicar na caixa. **Como jogar** apresenta instruções em tópicos expansíveis.
 
-A aba **Minha Biblioteca** começa diretamente na coleção, sem repetir a barra principal de navegação. Na tela de partida, o cronômetro azul aparece como caixa compacta e uma barra equivalente acompanha o tempo abaixo da pergunta. Ao confirmar uma resposta, as ajudas ficam visualmente transparentes até a confirmação ou o cancelamento. O resultado identifica o usuário e suas posições resumidas na igreja, no distrito e no campo.
+A aba **Minha Biblioteca** começa diretamente na coleção, com o menu principal fixo no topo; a aba **Conquistas** mantém o mesmo menu e leva à estante de troféus. Na tela de partida, o tempo restante aparece somente na barra abaixo da pergunta, com os segundos dentro dela; a posição do antigo marcador ao lado de Eliminar permanece vazia. Ao confirmar uma resposta, as ajudas ficam visualmente transparentes e a confirmação aparece na área de feedback acima delas, com os botões Não e Sim, sendo Sim dourado. O botão **Parar** é vermelho claro e recebe um destaque breve ao passar o mouse. O resultado identifica o usuário e suas posições resumidas na igreja, no distrito e no campo.
 
 Alguns identificadores internos, a conta local padrão, o alias antigo da Vercel e a pasta de backups conservam o nome anterior por compatibilidade; renomeá-los apagaria ou dificultaria o acesso a dados e configurações existentes.
 
@@ -92,9 +92,9 @@ Com dois ou três jogadores, o prêmio integral vai ao primeiro; com quatro ou m
 
 ## Ajudas
 
-Cada botão Pular pode ser usado uma vez por partida. Dica apresenta, no painel de feedback, dois personagens bíblicos que indicam letras diferentes: o personagem associado à seção do livro da pergunta dá a resposta correta. Por enquanto, ambos usam a imagem do Homem Empresário. A dica fecha em **Conclui** ou ao acionar outro botão do jogo. Eliminar gira uma roleta e remove apenas alternativas erradas. Cada uma dessas ajudas também pode ser usada uma vez por partida. O cronômetro permanece visível e continua durante a Dica; pausa somente durante a animação de Eliminar, voltando após as alternativas serem retiradas. Na última pergunta, permanece a restrição de não usar Pular ou Dica; Eliminar está disponível.
+Cada botão Pulo pode ser usado uma vez por partida. Dica apresenta, no painel de feedback, dois personagens bíblicos que indicam letras diferentes: o personagem associado à seção do livro da pergunta dá a resposta correta. Por enquanto, ambos usam a imagem do Homem Empresário. A dica fecha em **Conclui** ou ao acionar outro botão do jogo. Eliminar gira uma roleta e remove apenas alternativas erradas. Cada uma dessas ajudas também pode ser usada uma vez por partida. O cronômetro permanece visível e continua durante a Dica; pausa somente durante a animação de Eliminar, voltando após as alternativas serem retiradas. Na última pergunta, permanece a restrição de não usar Pulo ou Dica; Eliminar está disponível.
 
-O cronômetro aparece ao lado de Eliminar e fica vermelho quando restam menos de dez segundos. A confirmação de resposta aparece sobre Pular 1, Pular 2, Dica e Eliminar, sem deslocar o cronômetro.
+A barra de tempo fica vermelha quando restam menos de dez segundos. A confirmação de resposta e a confirmação de parada usam o mesmo painel de feedback acima das ajudas; Não/Continuar e Sim/Parar agora têm dimensões equivalentes às caixas de ajuda. Ao perguntar **Deseja parar?**, o cronômetro continua correndo; o painel informa os talentos ao parar ou acertar, e o tempo esgotado encerra a rodada normalmente. Os botões dessas confirmações têm a mesma altura de **Parar** e **Confirmar**.
 
 A área do personagem na partida usa `Imagens/Fundo.svg` como cenário.
 
