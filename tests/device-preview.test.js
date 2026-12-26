@@ -12,6 +12,10 @@ function section(start, end) {
   return source.slice(first, last);
 }
 
+test("controles suspensos da prévia foram retirados", () => {
+  assert.doesNotMatch(source, /data-preview="mobile"|data-preview="desktop"|device-preview-controls/);
+});
+
 test("prévia copia os valores atuais e impede a interação com a cópia", () => {
   class Input {}
   class Textarea {}

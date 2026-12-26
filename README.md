@@ -66,6 +66,8 @@ A tela inicial mostra o personagem personalizado e oferece atalhos para editá-l
 
 O nome e o ícone BibliaPlay no menu retornam ao início. O menu permanece visível nas áreas de navegação; durante uma partida, é necessário confirmar a saída. **Nova Rodada** abre a seleção de modo na faixa inicial, já exibindo o último modo jogado pela conta sem abrir automaticamente a lista de opções; o modo pode ser alterado ao clicar na caixa. **Como jogar** apresenta instruções em tópicos expansíveis.
 
+A aba **Minha Biblioteca** começa diretamente na coleção, sem repetir a barra principal de navegação. Na tela de partida, o cronômetro azul aparece como caixa compacta e uma barra equivalente acompanha o tempo abaixo da pergunta. Ao confirmar uma resposta, as ajudas ficam visualmente transparentes até a confirmação ou o cancelamento. O resultado identifica o usuário e suas posições resumidas na igreja, no distrito e no campo.
+
 Alguns identificadores internos, a conta local padrão, o alias antigo da Vercel e a pasta de backups conservam o nome anterior por compatibilidade; renomeá-los apagaria ou dificultaria o acesso a dados e configurações existentes.
 
 No modo local, na primeira abertura após a atualização anterior da economia, o saldo, as compras, os desbloqueios, os troféus e os históricos locais são zerados uma única vez. A conta e o personagem personalizado são preservados. Como cada navegador e endereço possui dados próprios, a redefinição acontece separadamente em cada um; feche ou atualize outras abas antigas do jogo antes de continuar.

@@ -176,12 +176,6 @@ function renderLibrary() {
   const trophyModes = modes.filter(mode => mode.books).concat(modes.filter(mode => ["AT","NT","ALL"].includes(mode.value)));
   app.innerHTML = `
     <main class="library-app">
-      ${topNavMarkup("library")}
-      <header class="library-header">
-        <button id="libraryHome" class="library-back">← Início</button>
-        <div><span>BIBLIAPLAY</span><h1>Minha biblioteca</h1></div>
-        <div class="library-header-actions"><strong>♛ ${formatTalents(state.wallet)}</strong><button id="libraryShop">Loja</button></div>
-      </header>
       <section class="library-content">
         <section class="library-shelves">
           <header><div><span>COLEÇÃO</span><h2>Estante de livros</h2></div><strong>${ownedBooks.length}/66 livros</strong></header>
@@ -216,9 +210,6 @@ function renderLibrary() {
       </section>
     </main>
   `;
-  bindTopNav();
-  document.querySelector("#libraryHome").addEventListener("click", renderLobby);
-  document.querySelector("#libraryShop").addEventListener("click", () => openShop("books"));
   document.querySelectorAll(".library-book").forEach(button => button.addEventListener("click", () => openStudyBook(button.dataset.book)));
 }
 

@@ -593,7 +593,7 @@ function renderLobby() {
                 <button class="round-cancel" id="cancelModeSelection" type="button">Cancelar</button>
               </div>
             </section>
-            <button class="hero-start" id="startGame" type="button" aria-expanded="false" aria-controls="roundSetup"><span class="play-icon">▶</span> Nova Rodada</button>
+            <button class="hero-start" id="startGame" type="button" aria-expanded="false" aria-controls="roundSetup">Nova Rodada</button>
             <div class="lobby-character" aria-hidden="true">
               ${avatarMarkup("neutral", true)}
             </div>
@@ -1602,6 +1602,10 @@ function renderGame() {
                 </button>`;
               }).join("")}
             </div>
+            <div class="question-bottom-timer" id="questionBottomTimer" role="progressbar" aria-label="Tempo restante" aria-valuemin="0" aria-valuemax="30" aria-valuenow="30">
+              <span id="questionBottomTimerFill"></span>
+              <strong id="questionBottomTimerValue">30s</strong>
+            </div>
           </article>
           <aside class="quiz-side-panel">
             <div class="quiz-character-area">
@@ -1614,7 +1618,7 @@ function renderGame() {
                 ${state.lifelines.skips.map((available, index) => `<button class="lifeline" data-skip="${index}" ${!available || state.level === 15 ? "disabled" : ""}><span>»</span><small>Pular ${index + 1}</small></button>`).join("")}
                 <button class="lifeline" id="hintLifeline" ${!state.lifelines.hint || state.level === 15 ? "disabled" : ""}><span>⌛</span><small>Dica</small></button>
                 <button class="lifeline" id="eliminateLifeline" ${!state.lifelines.eliminate ? "disabled" : ""}><span>◉</span><small>Eliminar</small></button>
-                <div class="question-timer hidden" id="questionTimer" role="timer" aria-label="Cronômetro" aria-hidden="true"><span>30</span><small>Tempo</small></div>
+                <div class="question-timer hidden" id="questionTimer" role="timer" aria-label="Cronômetro" aria-hidden="true"><span>30</span></div>
               </div>
               <div class="quiz-character-feedback" id="characterFeedback" role="status"></div>
             </div>
@@ -1677,7 +1681,17 @@ function updateQuestionTimer(timer) {
   const urgent = state.secondsLeft < 10;
   timer.className = `question-timer ${urgent ? "urgent" : "running"}`;
   timer.removeAttribute("aria-hidden");
-  timer.innerHTML = `<span>${state.secondsLeft}</span><small>Tempo</small>`;
+  timer.innerHTML = `<span>${state.secondsLeft}</span>`;
+  const bottomTimer = document.querySelector("#questionBottomTimer");
+  const bottomFill = document.querySelector("#questionBottomTimerFill");
+  const bottomValue = document.querySelector("#questionBottomTimerValue");
+  if (bottomTimer) {
+    bottomTimer.className = `question-bottom-timer ${urgent ? "urgent" : "running"}`;
+    bottomTimer.removeAttribute("aria-hidden");
+    bottomTimer.setAttribute("aria-valuenow", String(state.secondsLeft));
+  }
+  if (bottomFill) bottomFill.style.width = `${(state.secondsLeft / 30) * 100}%`;
+  if (bottomValue) bottomValue.textContent = `${state.secondsLeft}s`;
 }
 
 function resumeQuestionTimer() {
@@ -1728,10 +1742,15 @@ function startQuestionTimer() {
   state.secondsLeft = 30;
   let wait = 5;
   const timer = document.querySelector("#questionTimer");
+  const bottomTimer = document.querySelector("#questionBottomTimer");
+  if (bottomTimer) {
+    bottomTimer.classList.add("hidden");
+    bottomTimer.setAttribute("aria-hidden", "true");
+  }
   if (!timer) return;
   timer.className = "question-timer hidden";
   timer.setAttribute("aria-hidden", "true");
-  timer.innerHTML = "<span>30</span><small>Tempo</small>";
+  timer.innerHTML = "<span>30</span>";
 
   const countdownTick = () => {
     if (state.confirmed) return;
@@ -1809,6 +1828,8 @@ function bindGameEvents() {
 
 function openConfirmation() {
   if (!state.selected || state.confirmed) return;
+  const quizApp = document.querySelector(".quiz-app");
+  if (quizApp?.classList) quizApp.classList.add("answer-confirming");
   const confirmation = document.createElement("div");
   confirmation.className = "answer-confirmation";
   confirmation.setAttribute("role", "group");
@@ -2222,6 +2243,28 @@ function finishGame(reason) {
   });
   ranking.sort((a,b) => new Date(b.date) - new Date(a.date));
   gameStorage.setItem(getPlayerAttemptKey(), JSON.stringify(ranking));
+  const organizations = state.account?.organizations || null;
+  const districtUsernames = organizations ||
+    (typeof defaultDistrictUnits !== "undefined" ? defaultDistrictUnits : {});
+  const districtPool = typeof cloud !== "undefined" && cloud.enabled &&
+    typeof cloudRankingUsers !== "undefined" && cloudRankingUsers?.length
+    ? cloudRankingUsers
+    : (typeof demoRankingUsers !== "undefined" ? demoRankingUsers : []);
+  const districtPositions = Object.fromEntries(["church","district","field"].map(key => {
+    const members = districtPool.filter(user => user[key] === districtUsernames[key]).map(user => ({ ...user }));
+    const currentScore = ranking.reduce((total, attempt) => total + (Number(attempt.score) || 0), 0);
+    if (state.account?.username) {
+      members.push({
+        username: state.account.username,
+        score: currentScore,
+        current: true,
+        ...districtUsernames
+      });
+    }
+    members.sort((left, right) => right.score - left.score);
+    const position = members.findIndex(user => user.current) + 1;
+    return [key, position || null];
+  }));
   const resultText = reason === "WIN"
     ? ["Você venceu!", "Uma vitória digna dos maiores mestres da Palavra."]
     : reason === "STOP"
@@ -2241,10 +2284,12 @@ function finishGame(reason) {
       <section class="result-summary">
         <div class="result-player">
           <span class="result-avatar large" aria-label="Seu personagem">${avatarMarkup("neutral", true)}</span>
-          <div><strong>${escapeHtml(state.playerName)}</strong><small>${reason === "WIN" ? "1º lugar" : `${state.level} lugar possível`}</small></div>
+          <div>
+            <strong>@${escapeHtml(state.account?.username || state.playerName)}</strong>
+            <small>Igreja ${districtPositions.church ? `#${districtPositions.church}` : "—"} · Distrito ${districtPositions.district ? `#${districtPositions.district}` : "—"} · Campo ${districtPositions.field ? `#${districtPositions.field}` : "—"}</small>
+          </div>
         </div>
         <div class="result-score">${finalScore.toLocaleString("pt-BR")} <small>pontos</small></div>
-        <button class="share-button">f <span>Compartilhar resultado</span></button>
       </section>
       <section class="result-table">
         <header><strong>Resultado</strong></header>
@@ -2285,6 +2330,8 @@ function showModal(content) {
 function closeModal() {
   document.querySelector(".modal-backdrop")?.remove();
   document.querySelector(".answer-confirmation")?.remove();
+  const quizApp = document.querySelector(".quiz-app");
+  if (quizApp?.classList) quizApp.classList.remove("answer-confirming");
   if (state.confirmationExpressionActive) {
     state.confirmationExpressionActive = false;
     if (!state.confirmed) updateQuestionExpression();

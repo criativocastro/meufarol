@@ -43,6 +43,10 @@ test("nova rodada usa seleção na faixa inicial e confirmação de resposta com
   assert.match(source, /<strong>Confirma\?<\/strong>/);
   assert.match(source, /id="cancelConfirm">Não<\/button>/);
   assert.match(source, /id="answerNow">Sim<\/button>/);
+  assert.doesNotMatch(source, /<span class="play-icon">/);
+  assert.match(source, /id="questionBottomTimer"/);
+  assert.doesNotMatch(source, /<small>Tempo<\/small>/);
+  assert.doesNotMatch(source, /Compartilhar resultado/);
 });
 
 test("seleção da nova rodada começa no último modo sem abrir opções automaticamente", () => {
@@ -169,6 +173,7 @@ test("biblioteca começa na coleção sem o cenário ilustrado", () => {
   });
   vm.runInContext(`${renderCode}; renderLibrary();`, context);
   assert.match(app.innerHTML, /COLEÇÃO/);
+  assert.doesNotMatch(app.innerHTML, /class="top-nav"|class="library-header"/);
   assert.doesNotMatch(app.innerHTML, /office-scene|office-avatar|office-background|office-trophy-row/);
 });
 
