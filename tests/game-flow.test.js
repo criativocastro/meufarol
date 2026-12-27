@@ -154,7 +154,10 @@ test("nova rodada usa seleção na faixa inicial e confirmação de resposta com
   assert.match(stylesSource, /\.quiz-side-panel #hintLifeline \{ grid-column:2 \/ span 2; grid-row:2; \}/);
   assert.match(stylesSource, /\.quiz-side-panel #eliminateLifeline \{ grid-column:4 \/ span 2; grid-row:2; \}/);
   assert.match(stylesSource, /\.hero-banner \{[\s\S]*url\("Imagens\/Fundo-Uniaene-1\.svg"\)/);
-  assert.match(stylesSource, /\.quiz-app \{[\s\S]*url\("Imagens\/Fundo-Uniaene-1\.svg"\)/);
+  const quizAppStyle = stylesSource.match(/\.quiz-app \{[^}]*\}/)[0];
+  assert.match(quizAppStyle, /linear-gradient\(180deg,#112B4A 0,#112B4A var\(--quiz-header-height\),#F3F4F6 var\(--quiz-header-height\),#F3F4F6 100%\)/);
+  assert.doesNotMatch(quizAppStyle, /Fundo-Uniaene-1\.svg/);
+  assert.match(stylesSource, /\.quiz-side-character \{[^}]*url\("Imagens\/Fundo-Uniaene-1\.svg"\)/);
   assert.equal(fs.existsSync(path.join(__dirname, "..", "Imagens", "Fundo-Uniaene-1.svg")), true);
   assert.match(source, /<p>Em busca do povo da Bíblia\.<\/p>/);
   assert.match(stylesSource, /\.quiz-lifeline-area > \.answer-confirmation \{ grid-area:1 \/ 1; \}/);

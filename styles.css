@@ -389,8 +389,7 @@ button { cursor: pointer; }
   --quiz-header-height:144px;
   min-height:100vh; overflow:hidden; color:white;
   background:
-    linear-gradient(180deg,rgba(8,24,45,.84) 0,rgba(8,24,45,.76) var(--quiz-header-height),rgba(8,24,45,.18) var(--quiz-header-height),rgba(8,24,45,.28) 100%),
-    url("Imagens/Fundo-Uniaene-1.svg") center / cover fixed;
+    linear-gradient(180deg,#112B4A 0,#112B4A var(--quiz-header-height),#F3F4F6 var(--quiz-header-height),#F3F4F6 100%);
   position:relative;
 }
 .quiz-app:before {
@@ -433,7 +432,7 @@ button { cursor: pointer; }
 .quiz-character-area { min-width:0; }
 .quiz-side-character {
   position:relative; min-height:250px; border:2px solid rgba(216,182,92,.58); border-radius:18px;
-  background:#112B4A url("Imagens/Fundo.svg") center / cover no-repeat; overflow:hidden; box-shadow:0 14px 34px rgba(8,24,45,.16);
+  background:#112B4A url("Imagens/Fundo-Uniaene-1.svg") center 45% / cover no-repeat; overflow:hidden; box-shadow:0 14px 34px rgba(8,24,45,.16);
 }
 .quiz-side-character .flat-avatar.compact {
   bottom:-24px; transform:translateX(-50%) scale(1.20);
