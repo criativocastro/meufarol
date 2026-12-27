@@ -86,6 +86,12 @@ const prizes = [1,2,3,4,5,7,9,11,13,15,19,23,27,31,35,43];
 const characterCustomizationCost = 20;
 const questionLevelCounts = [5, 5, 5, 1];
 const questionLevelNames = ["FÁCIL", "MODERADO", "DIFÍCIL", "SALOMÃO"];
+const levelAnnouncements = {
+  0:{ title:"Vamos à primeira rodada de perguntas", detail:"Cada acerto vale 1 talento.", audio:1 },
+  5:{ title:"Vamos para o segundo nível de perguntas", detail:"Cada acerto vale 2 talentos.", audio:2 },
+  10:{ title:"Vamos para o nível de perguntas difíceis", detail:"Cada acerto vale 4 talentos.", audio:3 },
+  15:{ title:"Vamos agora para a pergunta final", detail:"Se acertar, você ganha o jogo!", audio:4 }
+};
 
 // Pesos para eliminar 0, 1, 2 ou 3 alternativas, por nível da pergunta.
 const eliminationWeights = [
@@ -278,6 +284,8 @@ let state = {
   confirmationExpressionActive: false,
   hintOpen: false,
   audioContext: null,
+  timeWarningPlayed: false,
+  levelTransitionReady: false,
   timerId: null,
   timerCallback: null,
   timerTickAt: null,
@@ -560,6 +568,7 @@ function bindTopNav() {
     }
     closeModal();
     action();
+    syncBackgroundMusicForScreen();
   };
   document.querySelector("#customizeCharacter").addEventListener("click", navigate(() => openCharacterCustomizer("edit")));
   document.querySelector("#editName").addEventListener("click", navigate(editPlayerName));
@@ -680,6 +689,7 @@ function renderLobby() {
   document.querySelector("#outfitCollection").addEventListener("click", () => openCharacterCustomizer("edit"));
   document.querySelector("#viewAll").addEventListener("click", () => renderPerformance());
   bindModeOptions();
+  syncBackgroundMusicForScreen();
   playOpening();
 }
 
@@ -1769,7 +1779,8 @@ function beginGame(practice, selectedQuestions) {
   state.questions = selectedQuestions;
   state.usedIds = new Set(state.questions.map(question => question.id));
   state.screen = "game";
-  renderGame();
+  syncBackgroundMusicForScreen();
+  renderLevelTransition();
   playTension();
 }
 
@@ -1816,8 +1827,65 @@ function currentQuestionValues() {
   };
 }
 
+function renderLevelTransition() {
+  const announcement = levelAnnouncements[state.level];
+  if (!announcement) {
+    renderGame();
+    return;
+  }
+  const levelName = questionLevelNames[Math.floor(state.level / 5)];
+  const values = currentQuestionValues();
+  const transitionLevel = state.level;
+  state.confirmed = false;
+  state.levelTransitionReady = false;
+  clearQuestionTimer();
+  app.innerHTML = `
+    <main class="quiz-app">
+      <header class="quiz-topbar">
+        <button class="quiz-brand" id="quitGame" aria-label="BibliaPlay: voltar ao início"><span>${interfaceIcon("library")}</span> BibliaPlay</button>
+        <button class="quiz-back" id="quizBack">← Início</button>
+        <strong class="quiz-question-count">Nível ${Math.floor(state.level / 5) + 1} de 4</strong>
+        <div class="quiz-talent">
+          <strong>♛ ${state.score.toLocaleString("pt-BR")} talentos</strong>
+          <div class="quiz-talent-values"><span>Próximo acerto <b>${values.correct.toLocaleString("pt-BR")}</b></span></div>
+        </div>
+        <button class="quiz-sound" id="quizSound" aria-label="Som">${state.sound ? "♪" : "×"}</button>
+      </header>
+      <section class="quiz-stage">
+        <div class="quiz-main-grid">
+          <article class="question-card is-transition">
+            <div class="level-transition" role="status">
+              <span class="question-category">NÍVEL ${Math.floor(state.level / 5) + 1}: ${levelName}</span>
+              <h1>${escapeHtml(announcement.title)}</h1>
+              <p>${escapeHtml(announcement.detail)}</p>
+              <p class="level-transition-wait">A pergunta começará automaticamente após o áudio.</p>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+  `;
+  document.querySelector("#quitGame").addEventListener("click", openQuitConfirmation);
+  document.querySelector("#quizBack").addEventListener("click", openQuitConfirmation);
+  document.querySelector("#quizSound").addEventListener("click", toggleSound);
+  syncBackgroundMusicForScreen();
+  playVoice(announcement.audio, () => completeLevelTransition(transitionLevel));
+}
+
+function completeLevelTransition(level) {
+  if (state.screen !== "game" || state.level !== level ||
+      !document.querySelector(".question-card.is-transition")) return;
+  if (document.querySelector(".modal-backdrop")) {
+    state.levelTransitionReady = true;
+    return;
+  }
+  state.levelTransitionReady = false;
+  renderGame();
+}
+
 function renderGame() {
   state.confirmed = false;
+  state.levelTransitionReady = false;
   state.helpExpressionActive = false;
   state.confirmationExpressionActive = false;
   state.hintOpen = false;
@@ -1828,6 +1896,7 @@ function renderGame() {
   }
   const levelNumber = state.level + 1;
   const values = currentQuestionValues();
+  syncBackgroundMusicForScreen();
   app.innerHTML = `
     <main class="quiz-app">
       <header class="quiz-topbar">
@@ -1948,6 +2017,12 @@ function updateQuestionTimer() {
   if (bottomValue) bottomValue.textContent = `${state.secondsLeft}s`;
 }
 
+function maybePlayTimeWarning() {
+  if (state.secondsLeft !== 15 || state.timeWarningPlayed) return;
+  state.timeWarningPlayed = true;
+  playVoice(8 + Math.floor(Math.random() * 7));
+}
+
 function resumeQuestionTimer() {
   clearQuestionTimer();
   if (state.confirmed) return;
@@ -1960,6 +2035,7 @@ function resumeQuestionTimer() {
     updateQuestionTimer();
     updateQuestionExpression();
     playTick();
+    maybePlayTimeWarning();
     if (state.secondsLeft <= 0) {
       clearQuestionTimer();
       closeHint();
@@ -1983,6 +2059,7 @@ function resumeQuestionTimer() {
         document.querySelectorAll(".quiz-app button").forEach(button => { button.disabled = true; });
       }
       playWrong();
+      playVoice(20);
       setTimeout(() => endGame("WRONG"), 1800);
     } else {
       scheduleQuestionTick(tick);
@@ -1994,6 +2071,7 @@ function resumeQuestionTimer() {
 function startQuestionTimer() {
   clearQuestionTimer();
   state.secondsLeft = 30;
+  state.timeWarningPlayed = false;
   let wait = 5;
   const bottomTimer = document.querySelector("#questionBottomTimer");
   if (bottomTimer) {
@@ -2008,6 +2086,7 @@ function startQuestionTimer() {
     updateQuestionTimer();
     updateQuestionExpression();
     playTick();
+    maybePlayTimeWarning();
     if (state.secondsLeft <= 0) {
       clearQuestionTimer();
       closeHint();
@@ -2030,6 +2109,7 @@ function startQuestionTimer() {
         document.querySelector(".question-card")?.appendChild(el);
       }
       playWrong();
+      playVoice(20);
       setTimeout(() => endGame("WRONG"), 1800);
     } else {
       scheduleQuestionTick(countdownTick);
@@ -2113,6 +2193,7 @@ function openConfirmation() {
       answerQuestion();
     }
   });
+  playVoice(Math.random() < .5 ? 15 : 16);
 }
 
 function answerQuestion() {
@@ -2187,7 +2268,13 @@ function applyAnswerResult(question, correct) {
     feedback.innerHTML = `<strong>${correct ? "Resposta correta" : "Resposta incorreta"}</strong><span>${escapeHtml(question.reference)} — ${escapeHtml(question.explanation)}</span>`;
     feedback.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
-  correct ? playCorrect() : playWrong();
+  if (correct) {
+    playCorrect();
+    playVoice(Math.random() < .5 ? 18 : 19);
+  } else {
+    playWrong();
+    playVoice(5);
+  }
   setTimeout(() => {
     if (!correct) {
       state.score = currentQuestionValues().wrong;
@@ -2203,7 +2290,8 @@ function applyAnswerResult(question, correct) {
       if (state.level >= 16) endGame("WIN");
       else {
         state.selected = null;
-        renderGame();
+        if (Object.hasOwn(levelAnnouncements, state.level)) renderLevelTransition();
+        else renderGame();
       }
     }
   }, 2500);
@@ -2231,6 +2319,7 @@ function openStopConfirmation() {
       endGame("STOP");
     }
   });
+  playVoice(Math.random() < .5 ? 15 : 16);
 }
 
 function openQuitConfirmation() {
@@ -2245,7 +2334,12 @@ function openQuitConfirmation() {
   `);
   document.querySelector("#cancelQuit").addEventListener("click", () => {
     closeModal();
-    resumeQuestionTimer();
+    if (state.levelTransitionReady) {
+      state.levelTransitionReady = false;
+      renderGame();
+    } else {
+      resumeQuestionTimer();
+    }
   });
   document.querySelector("#quitToLobby").addEventListener("click", () => {
     closeModal();
@@ -2257,12 +2351,14 @@ function openQuitConfirmation() {
     state.level = 0;
     state.score = 0;
     state.selected = null;
+    state.levelTransitionReady = false;
     renderLobby();
   });
 }
 
 function useEliminate() {
   if (state.confirmed || state.eliminationAnimationActive || !state.lifelines.eliminate) return;
+  playVoice(7);
   const question = state.questions[state.level];
   const timer = document.querySelector("#questionBottomTimer");
   const eliminateButton = document.querySelector("#eliminateLifeline");
@@ -2422,6 +2518,7 @@ function useHint() {
     <button class="hint-close" id="closeHint" type="button">Conclui</button>
   `;
   document.querySelector("#closeHint").addEventListener("click", closeHint);
+  playVoice(22);
 }
 
 function useSkip(index) {
@@ -2458,6 +2555,7 @@ function useSkip(index) {
   state.questions[state.level] = shuffleQuestionOptions(replacement);
   renderGame();
   playClick();
+  playVoice(21);
 }
 
 async function submitCloudSkip(index, previous, session = state.quizSession, position = state.level) {
@@ -2475,6 +2573,7 @@ async function submitCloudSkip(index, previous, session = state.quizSession, pos
     state.questions[state.level] = shuffleQuestionOptions(replacement);
     renderGame();
     playClick();
+    playVoice(21);
   } catch (error) {
     if (state.quizSession === session && state.level === position && (!state.screen || state.screen === "game")) {
       showCloudQuizError(error, () => submitCloudSkip(index, previous, session, position));
@@ -2508,6 +2607,8 @@ async function finishCloudGame(reason) {
 function finishGame(reason) {
   clearQuestionTimer();
   state.screen = "result";
+  syncBackgroundMusicForScreen();
+  if (reason === "WIN") playVoice(6);
   const ranking = getPlayerAttempts();
   const finalScore = state.score;
   const mode = modes.find(item => item.value === state.gameMode);
@@ -2889,7 +2990,16 @@ function toggleSound() {
   if (lobbyButton) lobbyButton.textContent = state.sound ? "Som ligado" : "Som desligado";
   const quizButton = document.querySelector("#quizSound");
   if (quizButton) quizButton.textContent = state.sound ? "♪" : "×";
-  if (state.sound) playOpening();
+  if (state.sound) {
+    playOpening();
+    syncBackgroundMusicForScreen();
+  } else {
+    stopBackgroundMusic();
+    stopVoicePlayback();
+    if (document.querySelector(".question-card.is-transition")) {
+      completeLevelTransition(state.level);
+    }
+  }
 }
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, character => ({
@@ -2902,6 +3012,83 @@ function getAudioContext() {
   if (!state.audioContext) state.audioContext = new (window.AudioContext || window.webkitAudioContext)();
   return state.audioContext;
 }
+let backgroundTrack = null;
+let backgroundTrackName = null;
+let voiceAudio = null;
+
+function stopBackgroundMusic() {
+  if (!backgroundTrack) return;
+  backgroundTrack.pause();
+  backgroundTrack.currentTime = 0;
+  backgroundTrack = null;
+  backgroundTrackName = null;
+}
+
+function syncBackgroundMusicForScreen() {
+  const track = state.screen === "game" ? "Fundo-perguntas.mp3"
+    : ["lobby", "modeSelection", "result"].includes(state.screen) ? "Fundo-1-jogo.mp3"
+      : null;
+  if (!state.sound || !track) {
+    stopBackgroundMusic();
+    return;
+  }
+  if (backgroundTrackName === track && backgroundTrack && !backgroundTrack.paused) return;
+  stopBackgroundMusic();
+  const audio = new Audio(`audio/${track}`);
+  audio.loop = true;
+  audio.volume = .14;
+  audio.addEventListener("error", () => console.error(`Não foi possível carregar a trilha ${track}.`), { once:true });
+  backgroundTrack = audio;
+  backgroundTrackName = track;
+  const playback = audio.play();
+  if (playback && typeof playback.catch === "function") {
+    playback.catch(error => {
+      if (backgroundTrack === audio) console.warn(`A reprodução da trilha ${track} foi bloqueada:`, error);
+    });
+  }
+}
+
+function stopVoicePlayback() {
+  if (voiceAudio) {
+    voiceAudio.pause();
+    voiceAudio.currentTime = 0;
+    voiceAudio = null;
+  }
+  if (typeof window !== "undefined" && window.speechSynthesis) window.speechSynthesis.cancel();
+}
+
+function playVoice(number, onEnded = null) {
+  if (!state.sound) {
+    if (onEnded) onEnded();
+    return;
+  }
+  stopVoicePlayback();
+  const audio = new Audio(`audio/Som-${number}.mp3`);
+  let completed = false;
+  const finish = () => {
+    if (completed || voiceAudio !== audio) return;
+    completed = true;
+    voiceAudio = null;
+    if (onEnded) onEnded();
+  };
+  audio.addEventListener("ended", finish, { once:true });
+  audio.addEventListener("error", () => {
+    if (voiceAudio !== audio) return;
+    console.error(`Não foi possível carregar o áudio Som-${number}.mp3.`);
+    finish();
+  }, { once:true });
+  voiceAudio = audio;
+  const playback = audio.play();
+  if (playback && typeof playback.catch === "function") {
+    playback.catch(error => {
+      if (voiceAudio === audio) {
+        console.error(`Não foi possível reproduzir Som-${number}.mp3:`, error);
+        finish();
+      }
+    });
+  }
+}
+
 function tone(frequency, duration, type="sine", volume=.05, delay=0) {
   const context = getAudioContext();
   if (!context) return;
@@ -2922,6 +3109,13 @@ function playCorrect() { tone(440,.18,"triangle",.055,0); tone(554,.18,"triangle
 function playWrong() { tone(180,.24,"sawtooth",.055,0); tone(120,.40,"sawtooth",.055,.22); }
 
 document.addEventListener("DOMContentLoaded", () => {
+  const unlockBackgroundMusic = () => {
+    document.removeEventListener("pointerdown", unlockBackgroundMusic);
+    document.removeEventListener("keydown", unlockBackgroundMusic);
+    syncBackgroundMusicForScreen();
+  };
+  document.addEventListener("pointerdown", unlockBackgroundMusic);
+  document.addEventListener("keydown", unlockBackgroundMusic);
   if (cloud.enabled) {
     startCloudSession();
     return;

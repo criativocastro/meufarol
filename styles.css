@@ -477,6 +477,15 @@ button { cursor: pointer; }
   position:relative;border:0;border-radius:18px;background:#FFFFFF;padding:22px 30px 22px;
   color:#08182D;box-shadow:0 22px 55px rgba(0,0,0,.28);
 }
+.question-card.is-transition {
+  min-height:clamp(380px,55vh,520px);display:grid;place-items:center;
+}
+.level-transition {
+  width:min(100%,560px);display:grid;justify-items:center;gap:14px;text-align:center;padding:24px;
+}
+.level-transition h1 { margin:0;color:#09182F;font-family:Poppins,Inter,sans-serif;font-size:clamp(24px,3vw,34px);line-height:1.2; }
+.level-transition p { margin:0;color:#31465E;font-size:clamp(16px,2vw,20px);font-weight:700; }
+.level-transition .level-transition-wait { color:#718096;font-size:14px; }
 .question-category {
   width:max-content;margin:0 auto 14px;border-radius:999px;
   background:#112B4A;color:white;padding:7px 14px;

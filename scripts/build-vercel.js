@@ -30,6 +30,7 @@ async function build(output = path.join(root, "dist")) {
   for (const file of publicFiles) fs.copyFileSync(path.join(root, file), path.join(output, file));
   fs.cpSync(path.join(root, "banco-perguntas"), path.join(output, "banco-perguntas"), { recursive:true });
   fs.cpSync(path.join(root, "ebooks"), path.join(output, "ebooks"), { recursive:true });
+  fs.cpSync(path.join(root, "audio"), path.join(output, "audio"), { recursive:true });
   // Na versão publicada não há servidor para gravar arquivos, então o Estúdio fica de fora.
   fs.appendFileSync(path.join(output, "supabase-config.js"), "\nwindow.MEU_FAROL_PUBLISHED = true;\n");
   const characterPackage = path.join("Imagens", "personagens-jogo");

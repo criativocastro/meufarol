@@ -25,6 +25,9 @@ test("o site publicado tem tudo o que a página carrega e nada do servidor", asy
   const ebookFiles = fs.readdirSync(path.join(output, "ebooks")).filter(file => /^\d{2}-.*\.md$/.test(file));
   assert.equal(ebookFiles.length, 66);
   assert(exists(path.join("ebooks", "README.md")));
+  for (const file of ["Fundo-1-jogo.mp3","Fundo-perguntas.mp3","Som-1.mp3","Som-7.mp3","Som-19.mp3","Som-20.mp3","Som-21.mp3","Som-22.mp3"]) {
+    assert(exists(path.join("audio", file)), `Faltou audio/${file}`);
+  }
   const characters = JSON.parse(fs.readFileSync(path.join(output, "Imagens", "personagens-jogo", "dados.json"), "utf8"));
   assert.equal(characters.conjuntos.length, 96);
   assert(exists(path.join("Imagens", "personagens-jogo", "bases", "base-masculina.svg")));

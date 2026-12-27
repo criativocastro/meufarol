@@ -18,6 +18,7 @@ const section = (start, end) => {
 };
 const valuesCode = section("function currentQuestionValues()", "function renderGame()");
 const eliminationWeightsCode = section("const eliminationWeights = [", "let questions = [");
+const announcementCode = section("const questionLevelNames =", "// Pesos para eliminar");
 const hintProfileCode = section("const femaleHintCharacters = new Set([", "function refreshSvgAvatars()");
 const prizes = vm.runInNewContext(section("const prizes = ", "const questionLevelCounts") + "prizes");
 const modes = vm.runInNewContext(section("const modes = [", "const defaultDistrictUnits") + "modes");
@@ -432,7 +433,7 @@ test("avatar abre opções de personalização e preserva edição do jogador", 
     document:{ querySelector:element, querySelectorAll:() => [] },
     updateAggregateModes() {}, getPlayerAttempts:() => [],
     interfaceIcon:() => "", avatarMarkup:() => "", modeOptionsMarkup:() => "", escapeHtml:value => value, modeOptionDetails:[],
-    bindModeOptions() {}, playOpening() {},
+    bindModeOptions() {}, playOpening() {}, syncBackgroundMusicForScreen() {},
     selectMode(mode) { state.mode = mode; },
     renderModeSelection() {}, editPlayerName() { action = "editar"; },
     toggleSound() {}, renderPerformance() {}, renderLibrary() {}, renderDistrict() {}, renderHelp() { action = "ajuda"; }, renderChallenge() {},
@@ -728,6 +729,138 @@ test("valores da primeira, segunda e última perguntas seguem a pontuação", ()
   assert.deepEqual(values(), { correct:43, stop:35, wrong:0 });
 });
 
+test("cada nível mostra sua transição e inicia a pergunta somente ao continuar", () => {
+  const handlers = {};
+  const app = { innerHTML:"" };
+  const state = { level:0, score:0, sound:true, screen:"game" };
+  const spoken = [];
+  const completions = [];
+  const transitions = [];
+  let started = 0;
+  const context = vm.createContext({
+    state, app, spoken, completions, transitions, interfaceIcon:() => "", escapeHtml:value => value,
+    currentQuestionValues:() => ({ correct:7 }),
+    clearQuestionTimer() {}, syncBackgroundMusicForScreen() {},
+    openQuitConfirmation() {}, toggleSound() {},
+    playVoice(number, onEnded) { spoken.push(number); completions.push(onEnded); },
+    renderGame() { started++; },
+    document:{ querySelector(selector) {
+      if (selector === ".modal-backdrop") return null;
+      if (selector === ".question-card.is-transition") return {};
+      return { addEventListener(_event, handler) { handlers[selector] = handler; } };
+    } }
+  });
+  vm.runInContext(announcementCode + section("function renderLevelTransition()", "function renderGame()"), context);
+
+  for (const [level, audio, text] of [
+    [0, 1, "Cada acerto vale 1 talento."],
+    [5, 2, "Cada acerto vale 2 talentos."],
+    [10, 3, "Cada acerto vale 4 talentos."],
+    [15, 4, "Se acertar, você ganha o jogo!"]
+  ]) {
+    state.level = level;
+    context.renderLevelTransition();
+    assert(app.innerHTML.includes(text));
+    assert.equal(spoken[spoken.length - 1], audio);
+    assert.equal(typeof completions[completions.length - 1], "function");
+    assert.equal(started, transitions.length);
+    assert.doesNotMatch(app.innerHTML, /startLevelTransition|>Começar</);
+    completions[completions.length - 1]();
+    assert.equal(started, transitions.length + 1);
+    transitions.push(started);
+  }
+  assert.equal(started, 4);
+});
+
+test("aviso de tempo escolhe um áudio aleatório uma única vez aos 15 segundos", () => {
+  const state = { secondsLeft:16, timeWarningPlayed:false };
+  const played = [];
+  const context = vm.createContext({
+    state, Math:{ random:() => .5, floor:Math.floor },
+    playVoice(number) { played.push(number); }
+  });
+  vm.runInContext(section("function maybePlayTimeWarning()", "function resumeQuestionTimer()"), context);
+  context.maybePlayTimeWarning();
+  assert.deepEqual(played, []);
+  state.secondsLeft = 15;
+  context.maybePlayTimeWarning();
+  context.maybePlayTimeWarning();
+  assert.deepEqual(played, [11]);
+  assert.equal(state.timeWarningPlayed, true);
+});
+
+test("músicas de abertura e perguntas alternam em loop conforme a tela", () => {
+  const tracks = [];
+  class FakeAudio {
+    constructor(source) { this.source = source; this.paused = true; tracks.push(this); }
+    addEventListener() {}
+    play() { this.paused = false; return Promise.resolve(); }
+    pause() { this.paused = true; }
+  }
+  const state = { sound:true, screen:"lobby" };
+  const context = vm.createContext({ state, Audio:FakeAudio, console });
+  vm.runInContext(section("let backgroundTrack = null;", "function stopVoicePlayback()"), context);
+  context.syncBackgroundMusicForScreen();
+  assert.equal(tracks[0].source, "audio/Fundo-1-jogo.mp3");
+  assert.equal(tracks[0].loop, true);
+  assert.equal(tracks[0].volume, .14);
+  context.syncBackgroundMusicForScreen();
+  assert.equal(tracks.length, 1);
+  state.screen = "game";
+  context.syncBackgroundMusicForScreen();
+  assert.equal(tracks[0].paused, true);
+  assert.equal(tracks[1].source, "audio/Fundo-perguntas.mp3");
+  state.screen = "result";
+  context.syncBackgroundMusicForScreen();
+  assert.equal(tracks[1].paused, true);
+  assert.equal(tracks[2].source, "audio/Fundo-1-jogo.mp3");
+  state.screen = "lobby";
+  context.syncBackgroundMusicForScreen();
+  assert.equal(tracks[2].paused, false);
+  assert.equal(tracks.length, 3);
+  state.screen = "ebook";
+  context.syncBackgroundMusicForScreen();
+  assert.equal(tracks[2].paused, true);
+  assert.equal(tracks.length, 3);
+});
+
+test("fim do áudio vocal dispara a continuação sem interromper a música", () => {
+  const audios = [];
+  class FakeAudio {
+    constructor(source) { this.source = source; this.paused = true; this.listeners = {}; audios.push(this); }
+    addEventListener(name, callback) { this.listeners[name] = callback; }
+    play() { this.paused = false; return Promise.resolve(); }
+    pause() { this.paused = true; }
+    emit(name) { if (this.listeners[name]) this.listeners[name](); }
+  }
+  const state = { sound:true, screen:"game" };
+  const errors = [];
+  const context = vm.createContext({
+    state, Audio:FakeAudio, console:{ error(...args) { errors.push(args); }, warn() {} }
+  });
+  vm.runInContext(section("let backgroundTrack = null;", "function tone("), context);
+  context.syncBackgroundMusicForScreen();
+  let continued = 0;
+  context.playVoice(1, () => continued++);
+  assert.equal(audios[0].source, "audio/Fundo-perguntas.mp3");
+  assert.equal(audios[1].source, "audio/Som-1.mp3");
+  audios[1].emit("ended");
+  audios[1].emit("error");
+  assert.equal(continued, 1);
+  assert.equal(errors.length, 0);
+  assert.equal(audios[0].paused, false);
+
+  context.playVoice(2, () => continued++);
+  audios[2].emit("error");
+  assert.equal(continued, 2);
+  assert.equal(errors.length, 1);
+  context.playVoice(7);
+  assert.equal(audios[3].source, "audio/Som-7.mp3");
+  state.sound = false;
+  context.playVoice(3, () => continued++);
+  assert.equal(continued, 3);
+});
+
 test("dica alterna o lado da resposta correta, usa personagens compatíveis e fecha sem interromper o tempo", () => {
   const question = {
     book:"Gênesis", correct:"A", options:["Um","Dois","Três","Quatro"],
@@ -740,6 +873,7 @@ test("dica alterna o lado da resposta correta, usa personagens compatíveis e fe
   const closeButton = { addEventListener(_event, fn) { this.click = fn; } };
   const hintButton = {};
   let samples = 0;
+  const playedSounds = [];
   const profiles = [];
   const context = vm.createContext({
     state,
@@ -770,7 +904,8 @@ test("dica alterna o lado da resposta correta, usa personagens compatíveis e fe
       return "<div>personagem de amostra</div>";
     },
     escapeHtml:value => value,
-    updateQuestionExpression() {}
+    updateQuestionExpression() {},
+    playVoice(number) { playedSounds.push(number); }
   });
   vm.runInContext(section("function closeHint()", "function useSkip("), context);
   context.useHint();
@@ -803,12 +938,47 @@ test("dica alterna o lado da resposta correta, usa personagens compatíveis e fe
   context.useHint();
   assert.deepEqual(presentedAnswers(), firstPosition.slice().reverse());
   assert.equal(samples, 4);
+  assert.deepEqual(playedSounds, [22, 22]);
 
   closeButton.click();
   assert.equal(state.hintOpen, false);
   assert.equal(state.helpExpressionActive, false);
   assert.equal(state.secondsLeft, 20);
   assert.equal(classes.has("hint-open"), false);
+});
+
+test("pulo local e na nuvem tocam Som-21 apenas após trocar a pergunta", async () => {
+  const original = { id:"original", difficulty:1 };
+  const replacement = { id:"replacement", difficulty:1 };
+  const playForState = async cloudMode => {
+    const state = {
+      screen:"game", quizSession:"session", level:0, confirmed:false, trophyEligible:false,
+      selected:"A", questions:[original], usedIds:new Set(["original"]),
+      lifelines:{ skips:[true, false, false] }
+    };
+    const playedSounds = [];
+    let rendered = 0;
+    const context = vm.createContext({
+      state, questions:[replacement], shuffleQuestionOptions:question => question,
+      renderGame() { rendered++; }, playClick() {},
+      playVoice(number) { playedSounds.push(number); },
+      ...(cloudMode ? {
+        cloud:{ enabled:true, async quizSkip() { return { question:"replacement" }; } }
+      } : {})
+    });
+    if (cloudMode) {
+      vm.runInContext(section("async function submitCloudSkip(", "function endGame("), context);
+      await context.submitCloudSkip(0, "original", "session", 0);
+    } else {
+      vm.runInContext(section("function useSkip(", "async function submitCloudSkip("), context);
+      context.useSkip(0);
+    }
+    assert.equal(state.questions[0].id, "replacement");
+    assert.deepEqual(playedSounds, [21]);
+    assert.equal(rendered, 1);
+  };
+  await playForState(false);
+  await playForState(true);
 });
 
 for (const seconds of [20, 9]) {
@@ -822,7 +992,7 @@ for (const seconds of [20, 9]) {
     const handlers = {};
     let answers = 0;
     const context = vm.createContext({
-      state, avatarMarkup:emotion => emotion, answerQuestion() { answers++; },
+      state, avatarMarkup:emotion => emotion, answerQuestion() { answers++; }, playVoice() {},
       document:{
         createElement:() => confirmation,
         querySelector(selector) {
@@ -883,6 +1053,7 @@ for (const resumed of [false, true]) {
   test(`tempo esgotado segue o valor de erro${resumed ? " após retomada" : ""}`, () => {
     let tick;
     let finished;
+    const playedSounds = [];
     const timerAttributes = {};
     const timer = {
       style:{},
@@ -906,7 +1077,7 @@ for (const resumed of [false, true]) {
         },
         querySelectorAll:() => []
       },
-      clearQuestionTimer() {},
+      clearQuestionTimer() {}, syncBackgroundMusicForScreen() {},
       scheduleQuestionTick(callback) { tick = callback; },
       updateQuestionExpression() {},
       closeHint() {},
@@ -914,6 +1085,8 @@ for (const resumed of [false, true]) {
       avatarMarkup:() => "",
       playTick() {},
       playWrong() {},
+      playVoice(number) { playedSounds.push(number); },
+      maybePlayTimeWarning() {},
       setTimeout(callback) { finished = callback; },
       endGame(reason) { assert.equal(reason, "WRONG"); }
     });
@@ -933,6 +1106,7 @@ for (const resumed of [false, true]) {
     assert.equal(timerFill.style.width, "0%");
     assert.equal(timerValue.textContent, "0s");
     assert.equal(timerAttributes["aria-valuenow"], "0");
+    assert.deepEqual(playedSounds, [20]);
     finished();
   });
 }
@@ -963,7 +1137,8 @@ test("mantém o resultado de Eliminar até a questão mudar", () => {
     escapeHtml:value => value,
     bindGameEvents() {},
     startQuestionTimer() {},
-    playTension() {}
+    playTension() {},
+    syncBackgroundMusicForScreen() {}
   });
   vm.runInContext(section("function renderGame()", "function clearQuestionTimer()"), context);
 
@@ -982,6 +1157,7 @@ test("mantém o resultado de Eliminar até a questão mudar", () => {
 for (const eliminations of [0, 1, 2, 3]) {
   test(`anima o sorteio de ${eliminations} ${eliminations === 1 ? "eliminação" : "eliminações"} no espaço dos pulos`, () => {
     const callbacks = [];
+    const playedSounds = [];
     let resumed = false;
     const question = { difficulty:1, correct:"A" };
     const state = { confirmed:false, level:0, selected:"B", lifelines:{ eliminate:true }, questions:[question] };
@@ -1055,11 +1231,13 @@ for (const eliminations of [0, 1, 2, 3]) {
         assert.equal(delay, paused.remaining);
         resumed = true;
       },
+      playVoice(number) { playedSounds.push(number); },
       updateQuestionExpression() {},
       setTimeout(callback, delay) { callbacks.push({ callback, delay }); }
     });
     vm.runInContext(section("function useEliminate()", "function useHint()"), context);
     context.useEliminate();
+    assert.deepEqual(playedSounds, [7]);
     assert.equal(state.helpExpressionActive, true);
     assert.equal(state.eliminationAnimationActive, true);
     assert.equal(skipButtons.every(button => !button.hidden), true);
@@ -1125,6 +1303,7 @@ test("eliminar nunca sorteia zero no nível fácil e aumenta a chance nos nívei
         createElement:() => drawPanel
       },
       Math:{ random:() => randomValue },
+      playVoice() {},
       pauseQuestionTimer:() => null,
       updateQuestionExpression() {},
       setTimeout() {}
@@ -1156,11 +1335,12 @@ test("resposta e parada usam os valores anunciados", () => {
       state, prizes, gameStorage:{ setItem() {} },
       document:{ querySelector:() => null, querySelectorAll:() => [] },
       clearQuestionTimer() {}, closeHint() {}, playCorrect() {}, playWrong() {},
+      playVoice() {},
       setTimeout(callback) { finish = callback; },
       endGame(reason) { ended = reason; }, renderGame() {},
       escapeHtml:value => value
     });
-    vm.runInContext(valuesCode + section("function answerQuestion()", "function openQuitConfirmation()"), context);
+    vm.runInContext(announcementCode + valuesCode + section("function answerQuestion()", "function openQuitConfirmation()"), context);
     context.answerQuestion();
     finish();
     assert.equal(state.score, correct ? 2 : 0);
@@ -1170,12 +1350,15 @@ test("resposta e parada usam os valores anunciados", () => {
 
   const handlers = {};
   const state = { level:1, score:1 };
+  const playedSounds = [];
+  const randomValues = [.1, .9];
   let confirmation;
   let ended;
   let clearCount = 0;
   let resumeCount = 0;
   const context = vm.createContext({
-    state, prizes,
+    state, prizes, Math:{ random:() => randomValues.shift(), floor:Math.floor },
+    playVoice(number) { playedSounds.push(number); },
     document:{ querySelector:selector => ({ addEventListener(_event, fn) { handlers[selector] = fn; } }) },
     clearQuestionTimer() { clearCount++; },
     showGameConfirmation(options) {
@@ -1189,6 +1372,7 @@ test("resposta e parada usam os valores anunciados", () => {
   });
   vm.runInContext(valuesCode + section("function openStopConfirmation()", "function openQuitConfirmation()"), context);
   context.openStopConfirmation();
+  assert.deepEqual(playedSounds, [15]);
   assert.equal(clearCount, 0);
   assert.equal(confirmation.label, "Confirmação para parar a partida");
   assert.equal(confirmation.title, "Deseja parar?");
@@ -1200,6 +1384,7 @@ test("resposta e parada usam os valores anunciados", () => {
   assert.equal(clearCount, 0);
   assert.equal(resumeCount, 0);
   context.openStopConfirmation();
+  assert.deepEqual(playedSounds, [15, 16]);
   handlers["#stopNow"]();
   assert.equal(state.score, 1);
   assert.equal(ended, "STOP");
@@ -1215,15 +1400,19 @@ test("dezesseis acertos creditam 43 talentos e registram a vitória", () => {
   let finish;
   let ended;
   let stored;
+  const transitions = [];
   const context = vm.createContext({
-    state, prizes, gameStorage:{ setItem(_key, value) { stored = value; } },
+    state, prizes, transitions, gameStorage:{ setItem(_key, value) { stored = value; } },
     document:{ querySelector:() => null, querySelectorAll:() => [] },
     clearQuestionTimer() {}, closeHint() {}, playCorrect() {}, playWrong() {},
+    playVoice() {},
     setTimeout(callback) { finish = callback; },
     endGame(reason) { ended = reason; }, renderGame() {},
+    renderLevelTransition() { transitions.push(state.level); },
     escapeHtml:value => value
   });
-  vm.runInContext(valuesCode + section("function answerQuestion()", "function openQuitConfirmation()"), context);
+  vm.runInContext(announcementCode + valuesCode + section("function answerQuestion()", "function openQuitConfirmation()"), context);
+  vm.runInContext("renderLevelTransition = function() { transitions.push(state.level); }", context);
   let total = 0;
   earned.forEach(reward => {
     state.selected = "A";
@@ -1235,6 +1424,7 @@ test("dezesseis acertos creditam 43 talentos e registram a vitória", () => {
     assert.equal(stored, state.wallet);
   });
   assert.equal(total, 43);
+  assert.deepEqual(transitions, [5, 10, 15]);
   assert.equal(ended, "WIN");
 });
 
@@ -1324,7 +1514,7 @@ test("resultado oferece início e nova partida sem pedir novo cadastro", () => {
   const context = vm.createContext({
     state, app, modes:[], questionLevelCounts:[], gameStorage:{ setItem() {} }, topNavMarkup:() => "", bindTopNav() {},
     document:{ querySelector:selector => ({ addEventListener(_event, fn) { handlers[selector] = fn; } }) },
-    clearQuestionTimer() {},
+    clearQuestionTimer() {}, syncBackgroundMusicForScreen() {},
     getPlayerAttempts:() => [],
     getPlayerAttemptKey:() => "teste",
     avatarMarkup:() => "",

@@ -169,6 +169,7 @@ function renderPerformance() {
 
 function renderLibrary(active = "library") {
   state.screen = "library";
+  if (typeof syncBackgroundMusicForScreen === "function") syncBackgroundMusicForScreen();
   const data = getLibraryData();
   const ownedBooks = bibleBooks.filter(book => data.books.includes(book.id));
   const trophyModes = modes.filter(mode => mode.books).concat(modes.filter(mode => ["AT","NT","ALL"].includes(mode.value)));
@@ -222,6 +223,7 @@ async function openStudyBook(bookId) {
     return;
   }
   state.screen = "ebook";
+  if (typeof syncBackgroundMusicForScreen === "function") syncBackgroundMusicForScreen();
   app.innerHTML = `
     <main class="library-app ebook-app">
       ${topNavMarkup("library")}
