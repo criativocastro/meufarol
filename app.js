@@ -89,7 +89,7 @@ const questionLevelNames = ["FÁCIL", "MODERADO", "DIFÍCIL", "SALOMÃO"];
 
 // Pesos para eliminar 0, 1, 2 ou 3 alternativas, por nível da pergunta.
 const eliminationWeights = [
-  [25, 50, 20, 5],
+  [0, 75, 20, 5],
   [30, 50, 17, 3],
   [36, 50, 12, 2],
   [40, 50, 9, 1]
@@ -281,17 +281,48 @@ let state = {
   timerId: null,
   timerCallback: null,
   timerTickAt: null,
+  eliminationAnimationActive: false,
+  eliminationResult: null,
+  eliminationResultQuestion: null,
+  lastHintCorrectFirst: null,
   secondsLeft: 30
 };
 
 const characterCatalogState = { data:null, error:"" };
 let characterCatalogRequest = 0;
-const hintSampleProfile = { sex:"male" };
+const femaleHintCharacters = new Set([
+  "Abigail","Áfia","Ana","Débora","Ester","Eva","Febe","Isabel","Lídia","Maria",
+  "Maria de Betânia","Marta","Miriã","Noemi","Priscila","Raabe","Rebeca","Rute",
+  "Sara","Sulamita","Tamar","Asenate"
+]);
+
+function hintCharacterProfile(character) {
+  const sex = femaleHintCharacters.has(character.name) ? "female" : "male";
+  const profile = { sex, hintCharacterName:character.name };
+  if (!characterCatalogState.data) return profile;
+  const gender = sex === "female" ? "feminino" : "masculino";
+  const outfits = characterCatalogState.data.conjuntos.filter(outfit =>
+    outfit.categoria === "tempos-biblicos" && outfit.genero === gender);
+  if (!outfits.length) throw new Error(`Não há trajes bíblicos disponíveis para ${gender}.`);
+  const outfit = outfits[Math.floor(Math.random() * outfits.length)];
+  profile.character = {
+    ...CharacterCatalog.defaultOptions(characterCatalogState.data, sex),
+    outfitId:outfit.id
+  };
+  return profile;
+}
 
 function refreshSvgAvatars() {
   document.querySelectorAll(".svg-avatar").forEach(element => {
-    let profile = element.dataset.avatarSource === "hint" ? hintSampleProfile : state.profile;
-    if (element.dataset.avatarSource === "preview") {
+    let profile = state.profile;
+    if (element.dataset.avatarSource === "hint") {
+      try {
+        profile = hintCharacterProfile({ name:decodeURIComponent(element.dataset.hintCharacter) });
+      } catch (error) {
+        console.error("Erro ao atualizar o personagem da dica:", error);
+        return;
+      }
+    } else if (element.dataset.avatarSource === "preview") {
       try {
         profile = JSON.parse(decodeURIComponent(element.dataset.avatarProfile));
       } catch (error) {
@@ -339,11 +370,13 @@ document.addEventListener("load", event => {
 }, true);
 
 function avatarMarkup(emotion = "neutral", compact = false, profile = state.profile, lazy = false) {
-  const source = profile === hintSampleProfile ? "hint" :
+  const source = typeof profile?.hintCharacterName === "string" ? "hint" :
     profile !== state.profile ? "preview" : "player";
   const profileAttribute = source === "preview"
     ? ` data-avatar-profile="${encodeURIComponent(JSON.stringify(profile))}"` : "";
-  const opening = `<div class="svg-avatar${compact ? " compact" : ""}" data-emotion="${escapeHtml(emotion)}" data-compact="${compact}" data-avatar-source="${source}"${profileAttribute}>`;
+  const hintCharacterAttribute = source === "hint"
+    ? ` data-hint-character="${encodeURIComponent(profile.hintCharacterName)}"` : "";
+  const opening = `<div class="svg-avatar${compact ? " compact" : ""}" data-emotion="${escapeHtml(emotion)}" data-compact="${compact}" data-avatar-source="${source}"${profileAttribute}${hintCharacterAttribute}>`;
   if (!characterCatalogState.data) {
     const message = characterCatalogState.error
       ? "Não foi possível carregar o catálogo de personagens."
@@ -572,7 +605,7 @@ function renderLobby() {
             <div class="hero-copy">
               <span>Bem-vindo ao</span>
               <h1>BibliaPlay</h1>
-              <p>Teste seus conhecimentos e conquiste grandes pontuações!</p>
+              <p>Em busca do povo da Bíblia.</p>
             </div>
             <section class="round-setup" id="roundSetup" aria-labelledby="roundSetupTitle" hidden>
               <h2 id="roundSetupTitle" tabindex="-1">Selecione o modo</h2>
@@ -1727,6 +1760,9 @@ function beginGame(practice, selectedQuestions) {
   state.selected = null;
   state.confirmed = false;
   state.gameMode = state.mode;
+  state.eliminationResult = null;
+  state.eliminationResultQuestion = null;
+  state.eliminationAnimationActive = false;
   gameStorage.setItem(getLastPlayedModeKey(), state.gameMode);
   state.trophyEligible = !practice;
   state.lifelines = { eliminate:true, hint:true, skips:[true, true, true] };
@@ -1786,6 +1822,10 @@ function renderGame() {
   state.confirmationExpressionActive = false;
   state.hintOpen = false;
   const question = state.questions[state.level];
+  if (state.eliminationResultQuestion !== question) {
+    state.eliminationResult = null;
+    state.eliminationResultQuestion = null;
+  }
   const levelNumber = state.level + 1;
   const values = currentQuestionValues();
   app.innerHTML = `
@@ -1833,7 +1873,9 @@ function renderGame() {
               <div class="lifelines" aria-label="Ajudas">
                 ${state.lifelines.skips.map((available, index) => `<button class="lifeline" data-skip="${index}" ${!available || state.level === 15 ? "disabled" : ""}><span>»</span><small>Pulo ${index + 1}</small></button>`).join("")}
                 <button class="lifeline" id="hintLifeline" ${!state.lifelines.hint || state.level === 15 ? "disabled" : ""}><span>⌛</span><small>Dica</small></button>
-                <button class="lifeline" id="eliminateLifeline" ${!state.lifelines.eliminate ? "disabled" : ""}><span>◉</span><small>Eliminar</small></button>
+                ${state.eliminationResult !== null
+                  ? `<button class="lifeline elimination-result" id="eliminateLifeline" disabled aria-label="Sorteio: ${state.eliminationResult} alternativas eliminadas"><span class="elimination-result-number">${state.eliminationResult}</span><small>Eliminar</small></button>`
+                  : `<button class="lifeline" id="eliminateLifeline" ${!state.lifelines.eliminate ? "disabled" : ""}><span>◉</span><small>Eliminar</small></button>`}
               </div>
               <div class="quiz-character-feedback" id="characterFeedback" role="status"></div>
             </div>
@@ -2220,9 +2262,16 @@ function openQuitConfirmation() {
 }
 
 function useEliminate() {
-  if (state.confirmed || !state.lifelines.eliminate) return;
+  if (state.confirmed || state.eliminationAnimationActive || !state.lifelines.eliminate) return;
   const question = state.questions[state.level];
   const timer = document.querySelector("#questionBottomTimer");
+  const eliminateButton = document.querySelector("#eliminateLifeline");
+  const confirmButton = document.querySelector("#confirmAnswer");
+  const lifelines = document.querySelector(".quiz-side-panel .lifelines");
+  const skipButtons = [...document.querySelectorAll("[data-skip]")];
+  const controls = [...document.querySelectorAll(".quiz-app button")];
+  const disabledBeforeAnimation = new Map(controls.map(button => [button, button.disabled]));
+  const hiddenSkipButtons = new Map(skipButtons.map(button => [button, button.hidden]));
   const weights = eliminationWeights[question.difficulty - 1];
   let draw = Math.random() * weights.reduce((sum, weight) => sum + weight, 0);
   const eliminations = weights.findIndex(weight => {
@@ -2230,76 +2279,86 @@ function useEliminate() {
     return draw < 0;
   });
   state.lifelines.eliminate = false;
-  document.querySelector("#eliminateLifeline").disabled = true;
+  state.eliminationResult = eliminations;
+  state.eliminationResultQuestion = question;
+  eliminateButton.disabled = true;
+  disabledBeforeAnimation.set(eliminateButton, true);
   const pausedTimer = pauseQuestionTimer();
+  state.eliminationAnimationActive = true;
   state.helpExpressionActive = true;
   updateQuestionExpression();
-  showModal(`
-    <h2>Eliminar alternativas</h2>
-    <div class="roulette" aria-hidden="true">
-      <div class="roulette-wheel spinning" style="--roulette-rotation:${720 - eliminations * 90}deg">
-        ${[0, 1, 2, 3].map(number => `<span class="roulette-number" data-roulette-number="${number}">${number}</span>`).join("")}
-      </div>
-    </div>
-    <p id="rouletteResult" role="status">A roleta está girando...</p>
-  `);
-  const result = document.querySelector("#rouletteResult");
+  controls.forEach(button => { button.disabled = true; });
+  skipButtons.forEach(button => { button.hidden = true; });
+  const drawPanel = document.createElement("div");
+  drawPanel.className = "elimination-draw is-drawing";
+  drawPanel.setAttribute("role", "status");
+  drawPanel.setAttribute("aria-label", "Sorteando quantas alternativas serão eliminadas.");
+  drawPanel.innerHTML = `<div class="elimination-numbers" aria-hidden="true">
+    ${[0, 1, 2, 3].map(number => `<span class="elimination-number" data-elimination-number="${number}">${number}</span>`).join("")}
+  </div>`;
+  lifelines.appendChild(drawPanel);
   const sameQuestion = () => !state.confirmed && state.questions[state.level] === question && document.querySelector("#questionBottomTimer") === timer;
-  const resumeAfterElimination = () => {
+  const finishAnimation = resumeTimer => {
+    drawPanel.remove();
+    skipButtons.forEach(button => { button.hidden = hiddenSkipButtons.get(button); });
+    controls.forEach(button => {
+      button.disabled = disabledBeforeAnimation.get(button) || button.classList.contains("eliminated");
+    });
+    if (state.selected === null && confirmButton) confirmButton.disabled = true;
+    if (resumeTimer) {
+      eliminateButton.innerHTML = `<span class="elimination-result-number">${eliminations}</span><small>Eliminar</small>`;
+      eliminateButton.classList.add("elimination-result");
+      eliminateButton.setAttribute("aria-label", `Sorteio: ${eliminations} alternativas eliminadas`);
+    }
+    state.eliminationAnimationActive = false;
     state.helpExpressionActive = false;
     updateQuestionExpression();
-    if (pausedTimer) scheduleQuestionTick(pausedTimer.callback, pausedTimer.remaining);
+    if (resumeTimer && pausedTimer) scheduleQuestionTick(pausedTimer.callback, pausedTimer.remaining);
   };
   setTimeout(() => {
-    if (!sameQuestion()) return;
-    if (!result.isConnected) {
-      resumeAfterElimination();
+    if (!sameQuestion()) {
+      finishAnimation(false);
       return;
     }
-    document.querySelector(`[data-roulette-number="${eliminations}"]`).classList.add("chosen");
-    result.textContent = eliminations === 0
-      ? "Nenhuma alternativa será eliminada."
-      : `${eliminations} ${eliminations === 1 ? "alternativa será eliminada" : "alternativas serão eliminadas"}.`;
+    if (!drawPanel.isConnected) {
+      finishAnimation(true);
+      return;
+    }
+    drawPanel.querySelector(`[data-elimination-number="${eliminations}"]`).classList.add("chosen");
+    drawPanel.classList.remove("is-drawing");
+    drawPanel.classList.add("is-revealed");
+    drawPanel.setAttribute("aria-label", eliminations === 0
+      ? "Resultado: nenhuma alternativa será eliminada."
+      : `Resultado: ${eliminations} ${eliminations === 1 ? "alternativa será eliminada." : "alternativas serão eliminadas."}`);
+    const wrong = ["A","B","C","D"].filter(letter => letter !== question.correct);
+    for (let i = wrong.length - 1; i > 0; i--) {
+      const index = Math.floor(Math.random() * (i + 1));
+      [wrong[i], wrong[index]] = [wrong[index], wrong[i]];
+    }
+    const removedOptions = wrong.slice(0, eliminations).map(letter => {
+      const option = document.querySelector(`.option[data-letter="${letter}"]`);
+      option.classList.add("eliminating");
+      if (state.selected === letter) {
+        option.classList.remove("selected");
+        state.selected = null;
+        disabledBeforeAnimation.set(confirmButton, true);
+      }
+      return option;
+    });
+    removedOptions.forEach(option => { option.disabled = true; });
+    if (state.selected === null) confirmButton.disabled = true;
     setTimeout(() => {
-      if (!sameQuestion()) return;
-      if (!result.isConnected) {
-        resumeAfterElimination();
+      if (!sameQuestion()) {
+        finishAnimation(false);
         return;
       }
-      closeModal();
-      if (eliminations === 0) {
-        resumeAfterElimination();
-        return;
-      }
-      const quiz = document.querySelector(".quiz-app");
-      quiz.inert = true;
-      const wrong = ["A","B","C","D"].filter(letter => letter !== question.correct);
-      for (let i = wrong.length - 1; i > 0; i--) {
-        const index = Math.floor(Math.random() * (i + 1));
-        [wrong[i], wrong[index]] = [wrong[index], wrong[i]];
-      }
-      const removedOptions = wrong.slice(0, eliminations).map(letter => {
-        const option = document.querySelector(`.option[data-letter="${letter}"]`);
-        option.classList.add("eliminating");
-        option.disabled = true;
-        if (state.selected === letter) {
-          option.classList.remove("selected");
-          state.selected = null;
-          document.querySelector("#confirmAnswer").disabled = true;
-        }
-        return option;
+      removedOptions.forEach(option => {
+        option.classList.remove("eliminating");
+        option.classList.add("eliminated");
       });
-      setTimeout(() => {
-        quiz.inert = false;
-        if (!sameQuestion()) return;
-        removedOptions.forEach(option => {
-          option.classList.remove("eliminating");
-          option.classList.add("eliminated");
-        });
-        resumeAfterElimination();
-      }, 650);
-    }, 1200);
-  }, 1800);
+      setTimeout(() => finishAnimation(true), 1000);
+    }, 650);
+  }, 2000);
 }
 
 function closeHint() {
@@ -2341,7 +2400,12 @@ function useHint() {
       { name:otherSection.hintCharacter.name, answer:wrongAnswer }
     ];
   }
-  if (Math.random() < .5) characters.reverse();
+  let correctFirst = Math.random() < .5;
+  if (typeof state.lastHintCorrectFirst === "boolean" && correctFirst === state.lastHintCorrectFirst) {
+    correctFirst = !correctFirst;
+  }
+  state.lastHintCorrectFirst = correctFirst;
+  if (!correctFirst) characters.reverse();
   state.lifelines.hint = false;
   document.querySelector("#hintLifeline").disabled = true;
   state.hintOpen = true;
@@ -2355,7 +2419,7 @@ function useHint() {
       ${characters.map(character => `
         <div class="hint-character" data-answer="${character.answer}">
           <span class="hint-character-answer">Opção: <b>${character.answer}</b></span>
-          <div class="hint-character-avatar" aria-hidden="true">${avatarMarkup("neutral", true, hintSampleProfile)}</div>
+          <div class="hint-character-avatar" aria-hidden="true">${avatarMarkup("neutral", true, hintCharacterProfile(character))}</div>
           <strong>${escapeHtml(character.name)}</strong>
         </div>`).join("")}
     </div>

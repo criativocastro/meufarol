@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1536" height="720" viewBox="0 0 1536 720">
+  <title>Praça com monumento em forma de cruz — cenário 2D flat</title>
+  <desc>Ilustração vetorial em perspectiva de uma praça circular com um monumento branco e uma cruz preta, rua, árvores e edifícios ao fundo.</desc>
+  <defs>
+    <clipPath id="scene"><rect width="1536" height="720"/></clipPath>
+  </defs>
+  <g clip-path="url(#scene)">
+    <!-- Céu e plano distante -->
+    <rect width="1536" height="720" fill="#d9e4df"/>
+    <path d="M0 0H1536V210L0 244Z" fill="#e8e6dc"/>
+    <!-- Vegetação distante -->
+    <path d="M0 94 Q38 52 76 80 Q111 28 156 69 Q190 32 224 75 Q262 41 302 85 L330 188 0 214Z" fill="#39764a"/>
+    <path d="M90 111 Q117 57 153 84 Q185 43 219 83 Q249 55 282 92 L300 181 80 191Z" fill="#2e6842"/>
+    <path d="M334 98 Q366 42 405 79 Q445 20 491 72 Q535 37 569 84 L587 177 322 190Z" fill="#347448"/>
+    <path d="M394 95 Q420 42 457 70 Q491 28 525 76 Q550 49 575 91 L582 170 377 175Z" fill="#28623d"/>
+    <!-- Edifício à direita -->
+    <path d="M1007 0H1280V257L1134 245 1055 184Z" fill="#f0eee5"/>
+    <path d="M1072 0H1280V216L1176 211 1097 151Z" fill="#d6d0c4"/>
+    <path d="M1113 0H1280V180L1201 174 1147 128Z" fill="#f7f3e9"/>
+    <path d="M1167 0H1280V145L1221 142 1182 104Z" fill="#e5dfd3"/>
+    <path d="M1026 155L1280 189V211L1043 181Z" fill="#b8b2a6"/>
+    <!-- Rua e calçadas -->
+    <path d="M0 177L360 159 560 256 0 336Z" fill="#333a3b"/>
+    <path d="M0 169L357 151 371 166 0 194Z" fill="#b8b8ae"/>
+    <path d="M0 330L560 250 678 313 0 440Z" fill="#777d78"/>
+    <path d="M0 352L556 270 613 298 0 418Z" fill="#a9a79b"/>
+    <path d="M0 0H94L104 181 0 193Z" fill="#e9e3d6"/>
+    <path d="M0 183L95 177 182 212 0 246Z" fill="#454b4a"/>
+    <path d="M20 210L93 205 132 219 52 231Z" fill="#f1c34f"/>
+    <path d="M115 198L182 195 225 211 151 220Z" fill="#e8c14f"/>
+    <path d="M0 260L94 245 150 264 0 288Z" fill="#e9e4d8"/>
+    <!-- Gramado e canteiros -->
+    <path d="M0 237L325 190 522 263 0 366Z" fill="#548b50"/>
+    <path d="M0 285L277 233 404 282 0 372Z" fill="#639653"/>
+    <path d="M740 196L1280 213V394L865 340Z" fill="#5b8e50"/>
+    <path d="M875 239L1280 250V355L930 327Z" fill="#6b9a57"/>
+    <!-- Árvores ao fundo -->
+    <g fill="#28623c">
+      <circle cx="53" cy="105" r="39"/><circle cx="100" cy="91" r="46"/><circle cx="150" cy="100" r="40"/>
+      <circle cx="252" cy="99" r="37"/><circle cx="302" cy="112" r="40"/>
+      <circle cx="425" cy="91" r="42"/><circle cx="477" cy="83" r="48"/><circle cx="531" cy="104" r="38"/>
+      <circle cx="915" cy="161" r="34"/><circle cx="958" cy="157" r="39"/><circle cx="1000" cy="170" r="34"/>
+    </g>
+    <g fill="#3e7b49">
+      <circle cx="31" cy="118" r="28"/><circle cx="83" cy="75" r="31"/><circle cx="134" cy="76" r="27"/>
+      <circle cx="231" cy="83" r="28"/><circle cx="286" cy="91" r="30"/>
+      <circle cx="405" cy="74" r="28"/><circle cx="465" cy="64" r="31"/><circle cx="518" cy="83" r="27"/>
+      <circle cx="934" cy="145" r="24"/><circle cx="979" cy="144" r="28"/>
+    </g>
+    <!-- Caminho e passeio no lado direito -->
+    <path d="M793 220L1280 263V317L846 278Z" fill="#c5bba7"/>
+    <path d="M851 278L1280 317V339L868 301Z" fill="#e1d9c9"/>
+    <path d="M1060 230L1280 248V259L1053 241Z" fill="#a6a49a"/>
+    <!-- Base ampla da praça circular: sombra -->
+    <ellipse cx="617" cy="536" rx="602" ry="214" fill="#5d6665"/>
+    <ellipse cx="617" cy="522" rx="600" ry="204" fill="#9ba4a0"/>
+    <ellipse cx="617" cy="516" rx="568" ry="181" fill="#596466"/>
+    <ellipse cx="617" cy="509" rx="550" ry="169" fill="#c7c9c0"/>
+    <ellipse cx="617" cy="501" rx="522" ry="151" fill="#d9d7cc"/>
+    <!-- Piso laranja circular -->
+    <ellipse cx="617" cy="497" rx="484" ry="132" fill="#b85f39"/>
+    <ellipse cx="617" cy="488" rx="458" ry="117" fill="#d87845"/>
+    <path d="M167 493Q221 390 405 376Q619 350 814 382Q1011 413 1072 493Q1007 575 824 602Q607 632 403 597Q222 570 167 493Z" fill="#d97946" opacity=".5"/>
+    <!-- Anel interno de água / borda junto ao monumento -->
+    <ellipse cx="617" cy="475" rx="224" ry="70" fill="#737e7d"/>
+    <ellipse cx="617" cy="468" rx="214" ry="61" fill="#aeb9b5"/>
+    <ellipse cx="617" cy="464" rx="199" ry="52" fill="#596b6d"/>
+    <ellipse cx="617" cy="461" rx="188" ry="44" fill="#b7c4c0"/>
+    <!-- Monumento: sombra e lateral -->
+    <path d="M468 145L841 159 841 500 469 484Z" fill="#b8b5a9" opacity=".35"/>
+    <path d="M801 111L846 122 846 463 801 453Z" fill="#b6b9b1"/>
+    <path d="M783 101L817 109 817 449 783 442Z" fill="#d4d4c9"/>
+    <!-- Face frontal do monólito -->
+    <path d="M465 90L797 104 797 445 465 430Z" fill="#eee9dc"/>
+    <path d="M465 90L483 95 483 431 465 430Z" fill="#d8d5ca"/>
+    <path d="M483 95L797 108 797 445 483 431Z" fill="#f5f0e5"/>
+    <path d="M483 95L797 108 797 126 483 113Z" fill="#fffaf0" opacity=".55"/>
+    <!-- Cruz escura na face -->
+    <path d="M628 188L645 189 645 394 628 393Z" fill="#252b2a"/>
+    <path d="M568 242L705 248 705 265 568 259Z" fill="#252b2a"/>
+    <!-- Pequeno reflexo lateral -->
+    <path d="M801 112L817 116 817 449 801 445Z" fill="#c5c6bd"/>
+    <!-- Elementos discretos de paisagismo à direita -->
+    <path d="M1095 398L1110 362 1122 402Z" fill="#497b45"/>
+    <path d="M1110 402L1124 371 1135 405Z" fill="#326d3f"/>
+    <path d="M1108 401L1108 437" stroke="#6b5239" stroke-width="5"/>
+    <path d="M1180 420L1194 382 1208 425Z" fill="#4e8248"/>
+    <path d="M1194 424L1209 390 1222 428Z" fill="#347044"/>
+    <path d="M1198 423L1198 452" stroke="#71553a" stroke-width="5"/>
+    <!-- Pequenos postes / detalhes de praça -->
+    <g fill="#303a39"><rect x="104" y="288" width="7" height="47"/><rect x="168" y="275" width="6" height="43"/><rect x="224" y="267" width="6" height="39"/></g>
+    <g fill="#e9e4d8"><rect x="101" y="284" width="13" height="6"/><rect x="165" y="271" width="12" height="6"/><rect x="221" y="263" width="12" height="6"/></g>
+
+    <!-- Continuação panorâmica do cenário à direita -->
+    <path d="M1280 0H1536V257L1418 245 1345 184Z" fill="#f0eee5"/>
+    <path d="M1280 0H1536V216L1458 211 1388 151Z" fill="#d6d0c4"/>
+    <path d="M1280 0H1536V180L1488 174 1438 128Z" fill="#f7f3e9"/>
+    <path d="M1280 189L1536 220V244L1280 211Z" fill="#b8b2a6"/>
+    <path d="M1280 213L1536 222V394L1280 365Z" fill="#5b8e50"/>
+    <path d="M1280 250L1536 260V355L1280 339Z" fill="#6b9a57"/>
+    <path d="M1280 263L1536 286V338L1280 317Z" fill="#c5bba7"/>
+    <path d="M1280 317L1536 338V360L1280 339Z" fill="#e1d9c9"/>
+    <g fill="#28623c">
+      <circle cx="1324" cy="157" r="35"/>
+      <circle cx="1370" cy="145" r="43"/>
+      <circle cx="1420" cy="157" r="37"/>
+      <circle cx="1480" cy="145" r="42"/>
+      <circle cx="1525" cy="164" r="34"/>
+    </g>
+    <g fill="#3e7b49">
+      <circle cx="1338" cy="139" r="25"/>
+      <circle cx="1382" cy="126" r="29"/>
+      <circle cx="1430" cy="137" r="27"/>
+      <circle cx="1490" cy="126" r="30"/>
+    </g>
+    <path d="M1280 350L1536 375" stroke="#d4d0c5" stroke-width="5" opacity=".55"/>
+    <!-- linhas de perspectiva e acabamento -->
+    <path d="M0 440L280 385" stroke="#d4d0c5" stroke-width="5" opacity=".55"/>
+    <path d="M1030 350L1280 375" stroke="#d4d0c5" stroke-width="5" opacity=".55"/>
+  </g>
+</svg>

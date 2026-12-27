@@ -17,6 +17,8 @@ const section = (start, end) => {
   return source.slice(first, last);
 };
 const valuesCode = section("function currentQuestionValues()", "function renderGame()");
+const eliminationWeightsCode = section("const eliminationWeights = [", "let questions = [");
+const hintProfileCode = section("const femaleHintCharacters = new Set([", "function refreshSvgAvatars()");
 const prizes = vm.runInNewContext(section("const prizes = ", "const questionLevelCounts") + "prizes");
 const modes = vm.runInNewContext(section("const modes = [", "const defaultDistrictUnits") + "modes");
 const librarySource = fs.readFileSync(path.join(__dirname, "..", "library.js"), "utf8");
@@ -148,8 +150,13 @@ test("nova rodada usa seleção na faixa inicial e confirmação de resposta com
   assert.match(stylesSource, /\.answer-confirmation-actions button \{[^}]*width:calc\(\(100% - 16px\)\/3\);[^}]*height:var\(--decision-height\)/);
   assert.match(stylesSource, /\.quiz-app\.answer-confirming \.confirm-button \{[\s\S]*opacity:\.35!important/);
   assert.match(stylesSource, /\.quiz-side-panel \.lifelines \{[\s\S]*grid-template-columns:repeat\(6,minmax\(0,1fr\)\)/);
+  assert.match(stylesSource, /\.elimination-draw \{[^}]*grid-column:1 \/ -1; grid-row:1/);
   assert.match(stylesSource, /\.quiz-side-panel #hintLifeline \{ grid-column:2 \/ span 2; grid-row:2; \}/);
   assert.match(stylesSource, /\.quiz-side-panel #eliminateLifeline \{ grid-column:4 \/ span 2; grid-row:2; \}/);
+  assert.match(stylesSource, /\.hero-banner \{[\s\S]*url\("Imagens\/Fundo-Uniaene-1\.svg"\)/);
+  assert.match(stylesSource, /\.quiz-app \{[\s\S]*url\("Imagens\/Fundo-Uniaene-1\.svg"\)/);
+  assert.equal(fs.existsSync(path.join(__dirname, "..", "Imagens", "Fundo-Uniaene-1.svg")), true);
+  assert.match(source, /<p>Em busca do povo da Bíblia\.<\/p>/);
   assert.match(stylesSource, /\.quiz-lifeline-area > \.answer-confirmation \{ grid-area:1 \/ 1; \}/);
   assert.match(stylesSource, /\.answer-confirmation #answerNow \{[^}]*background:#FFE082/);
   assert.match(stylesSource, /\.answer-confirmation #cancelStop \{[^}]*background:#F8DADA/);
@@ -520,6 +527,8 @@ test("personalização oferece amostras clicáveis que atualizam as opções do 
   const state = {
     profile:structuredClone(profile),
     characterPendingProfile:structuredClone(profile),
+    characterEditMode:"initial",
+    profileFirstCustomizationUsed:false,
     inventory:{ characterOutfits:[] }
   };
   const context = vm.createContext({
@@ -603,6 +612,27 @@ test("avatar publica a cor escolhida para a camada que recolore a íris", () => 
   const markup = context.renderAvatar("neutral", true, profile);
   assert.match(markup, /data-eye-color="#3A6EA5"/);
   assert.match(markup, /data-svg-url="\/Imagens\/personagens-jogo\/expressoes\/masculino\/normal-animado-parda\.svg"/);
+});
+
+test("personagens das dicas recebem trajes bíblicos do gênero correspondente", () => {
+  const context = vm.createContext({
+    CharacterCatalog,
+    characterCatalogState:{ data:characterCatalogData },
+    Math:{ floor:Math.floor, random:() => .4 }
+  });
+  vm.runInContext(hintProfileCode, context);
+
+  for (const [name, sex, gender] of [
+    ["Débora", "female", "feminino"],
+    ["Moisés", "male", "masculino"],
+    ["Áfia", "female", "feminino"]
+  ]) {
+    const profile = context.hintCharacterProfile({ name });
+    const outfit = characterCatalogData.conjuntos.find(item => item.id === profile.character.outfitId);
+    assert.equal(profile.sex, sex);
+    assert.equal(outfit.categoria, "tempos-biblicos");
+    assert.equal(outfit.genero, gender);
+  }
 });
 
 test("níveis exigem troféus em ordem e contam até 36", () => {
@@ -692,21 +722,22 @@ test("valores da primeira, segunda e última perguntas seguem a pontuação", ()
   assert.deepEqual(values(), { correct:43, stop:35, wrong:0 });
 });
 
-test("dica mostra respostas com o personagem de amostra e fecha sem interromper o tempo", () => {
+test("dica alterna o lado da resposta correta, usa personagens compatíveis e fecha sem interromper o tempo", () => {
   const question = {
     book:"Gênesis", correct:"A", options:["Um","Dois","Três","Quatro"],
-    hints:{ correct:{ name:"Personagem certo", answer:"A" }, incorrect:{ name:"Personagem errado", answer:"C" } }
+    hints:{ correct:{ name:"Débora", answer:"A" }, incorrect:{ name:"Moisés", answer:"C" } }
   };
-  const state = { level:0, confirmed:false, secondsLeft:20, questions:[question], lifelines:{ hint:true } };
+  const state = { level:0, confirmed:false, secondsLeft:20, questions:[question], lifelines:{ hint:true }, lastHintCorrectFirst:null };
   const feedback = { className:"", innerHTML:"" };
   const classes = new Set();
   const area = { classList:{ add:name => classes.add(name), remove:name => classes.delete(name) } };
   const closeButton = { addEventListener(_event, fn) { this.click = fn; } };
   const hintButton = {};
-  const hintSampleProfile = { sex:"male" };
   let samples = 0;
+  const profiles = [];
   const context = vm.createContext({
-    state, hintSampleProfile,
+    state,
+    Math:{ random:() => .9 },
     modes:[
       { books:["Gênesis"], hintCharacter:{ name:"Asenate" } },
       { books:["Êxodo"], hintCharacter:{ name:"Outro" } }
@@ -721,8 +752,14 @@ test("dica mostra respostas com o personagem de amostra e fecha sem interromper 
         throw new Error(`Seletor inesperado: ${selector}`);
       }
     },
+    hintCharacterProfile(character) {
+      return {
+        sex:character.name === "Débora" ? "female" : "male",
+        hintCharacterName:character.name
+      };
+    },
     avatarMarkup(_emotion, _compact, profile) {
-      assert.equal(profile, hintSampleProfile);
+      profiles.push(profile);
       samples++;
       return "<div>personagem de amostra</div>";
     },
@@ -737,10 +774,15 @@ test("dica mostra respostas com o personagem de amostra e fecha sem interromper 
   assert.equal(hintButton.disabled, true);
   assert.equal(classes.has("hint-open"), true);
   assert.equal(samples, 2);
+  assert.equal(profiles.some(profile => profile.hintCharacterName === "Débora" && profile.sex === "female"), true);
+  assert.equal(profiles.some(profile => profile.hintCharacterName === "Moisés" && profile.sex === "male"), true);
   assert.match(feedback.innerHTML, /hint-character-answer[\s\S]*hint-character-avatar[\s\S]*<strong>/);
-  assert.match(feedback.innerHTML, /Personagem certo/);
-  assert.match(feedback.innerHTML, /Personagem errado/);
+  assert.match(feedback.innerHTML, /Débora/);
+  assert.match(feedback.innerHTML, /Moisés/);
   assert.doesNotMatch(feedback.innerHTML, /Dica: quem está certo|O personagem da seção/);
+  const presentedAnswers = () => [...feedback.innerHTML.matchAll(/class="hint-character" data-answer="([ABCD])"/g)]
+    .map(match => match[1]);
+  const firstPosition = presentedAnswers();
   const replies = [...feedback.innerHTML.matchAll(/Opção: <b>([ABCD])<\/b>/g)].map(match => match[1]);
   assert.equal(replies.length, 2);
   assert.equal(new Set(replies).size, 2);
@@ -748,6 +790,14 @@ test("dica mostra respostas com o personagem de amostra e fecha sem interromper 
   assert.doesNotMatch(feedback.innerHTML, /&quot;/);
   assert.doesNotMatch(feedback.innerHTML, /Um|Dois|Três|Quatro/);
   assert.match(feedback.innerHTML, />Conclui<\/button>/);
+
+  state.lifelines.hint = true;
+  state.hintOpen = false;
+  hintButton.disabled = false;
+  context.useHint();
+  assert.deepEqual(presentedAnswers(), firstPosition.slice().reverse());
+  assert.equal(samples, 4);
+
   closeButton.click();
   assert.equal(state.hintOpen, false);
   assert.equal(state.helpExpressionActive, false);
@@ -881,39 +931,117 @@ for (const resumed of [false, true]) {
   });
 }
 
+test("mantém o resultado de Eliminar até a questão mudar", () => {
+  const questions = [0, 1].map(() => ({
+    difficulty:1,
+    text:"Pergunta",
+    options:["A", "B", "C", "D"]
+  }));
+  const state = {
+    level:0,
+    score:0,
+    sound:false,
+    questions,
+    lifelines:{ eliminate:false, hint:false, skips:[false, false, false] },
+    eliminationResult:2,
+    eliminationResultQuestion:questions[0]
+  };
+  const app = { innerHTML:"" };
+  const context = vm.createContext({
+    state,
+    app,
+    questionLevelNames:["Fácil"],
+    currentQuestionValues:() => ({ correct:10, stop:0, wrong:0 }),
+    interfaceIcon:() => "",
+    avatarMarkup:() => "",
+    escapeHtml:value => value,
+    bindGameEvents() {},
+    startQuestionTimer() {},
+    playTension() {}
+  });
+  vm.runInContext(section("function renderGame()", "function clearQuestionTimer()"), context);
+
+  context.renderGame();
+  assert.match(app.innerHTML, /class="lifeline elimination-result" id="eliminateLifeline" disabled/);
+  assert.match(app.innerHTML, /elimination-result-number">2<\/span>/);
+
+  state.level = 1;
+  context.renderGame();
+  assert.equal(state.eliminationResult, null);
+  assert.equal(state.eliminationResultQuestion, null);
+  assert.doesNotMatch(app.innerHTML, /elimination-result-number/);
+  assert.match(app.innerHTML, /id="eliminateLifeline" disabled/);
+});
+
 for (const eliminations of [0, 1, 2, 3]) {
-  test(`roleta mostra o resultado e anima ${eliminations} eliminações`, () => {
+  test(`anima o sorteio de ${eliminations} ${eliminations === 1 ? "eliminação" : "eliminações"} no espaço dos pulos`, () => {
     const callbacks = [];
-    let closed = false;
     let resumed = false;
     const question = { difficulty:1, correct:"A" };
     const state = { confirmed:false, level:0, selected:"B", lifelines:{ eliminate:true }, questions:[question] };
+    const makeClassList = initial => {
+      const classes = new Set(initial || []);
+      return {
+        add(name) { classes.add(name); },
+        remove(name) { classes.delete(name); },
+        contains(name) { return classes.has(name); },
+        has(name) { return classes.has(name); }
+      };
+    };
     const options = Object.fromEntries(["A", "B", "C", "D"].map(letter => [
       letter, { disabled:false, classes:new Set(), classList:null }
     ]));
     for (const option of Object.values(options)) {
-      option.classList = { add:name => option.classes.add(name), remove:name => option.classes.delete(name) };
+      option.classList = {
+        add(name) { option.classes.add(name); },
+        remove(name) { option.classes.delete(name); },
+        contains(name) { return option.classes.has(name); }
+      };
     }
     const timer = {};
-    const result = { isConnected:true };
-    const quiz = { inert:false };
-    let chosen = false;
-    const confirmButton = { disabled:false };
+    const confirmButton = { disabled:false, classList:makeClassList() };
+    const eliminateButton = {
+      disabled:false,
+      innerHTML:"",
+      attributes:{},
+      classList:makeClassList(),
+      setAttribute(name, value) { this.attributes[name] = value; }
+    };
+    const skipButtons = Array.from({ length:3 }, () => ({ disabled:false, hidden:false, classList:makeClassList() }));
+    const controls = [...Object.values(options), confirmButton, eliminateButton, ...skipButtons];
     const paused = { callback() {}, remaining:450 };
+    const numberButtons = Object.fromEntries([0, 1, 2, 3].map(number => [
+      number, { classList:makeClassList() }
+    ]));
+    const drawPanel = {
+      isConnected:false,
+      classList:makeClassList(["is-drawing"]),
+      setAttribute(name, value) { this[name] = value; },
+      querySelector(selector) {
+        const match = selector.match(/data-elimination-number="(\d)"/);
+        return match ? numberButtons[Number(match[1])] : null;
+      },
+      remove() { this.isConnected = false; }
+    };
+    const lifelines = { appendChild(panel) { assert.equal(panel, drawPanel); panel.isConnected = true; } };
     const context = vm.createContext({
       state,
       eliminationWeights:[Array.from({ length:4 }, (_, i) => Number(i === eliminations))],
       document:{
         querySelector(selector) {
           if (selector === "#questionBottomTimer") return timer;
-          if (selector === "#eliminateLifeline") return {};
-          if (selector === "#rouletteResult") return result;
+          if (selector === "#eliminateLifeline") return eliminateButton;
           if (selector === "#confirmAnswer") return confirmButton;
-          if (selector === ".quiz-app") return quiz;
-          if (selector === `[data-roulette-number="${eliminations}"]`) return { classList:{ add() { chosen = true; } } };
+          if (selector === ".quiz-side-panel .lifelines") return lifelines;
           const match = selector.match(/data-letter="([ABCD])"/);
           return match ? options[match[1]] : null;
-        }
+        },
+        querySelectorAll(selector) {
+          if (selector === "[data-skip]") return skipButtons;
+          if (selector === ".quiz-app button") return controls;
+          return [];
+        },
+        createElement(tagName) { assert.equal(tagName, "div"); return drawPanel; }
       },
       pauseQuestionTimer:() => paused,
       scheduleQuestionTick(callback, delay) {
@@ -922,40 +1050,92 @@ for (const eliminations of [0, 1, 2, 3]) {
         resumed = true;
       },
       updateQuestionExpression() {},
-      showModal() {},
-      closeModal() { closed = true; },
       setTimeout(callback, delay) { callbacks.push({ callback, delay }); }
     });
     vm.runInContext(section("function useEliminate()", "function useHint()"), context);
     context.useEliminate();
     assert.equal(state.helpExpressionActive, true);
-    assert.equal(closed, false);
-    assert.equal(callbacks[0].delay, 1800);
+    assert.equal(state.eliminationAnimationActive, true);
+    assert.equal(skipButtons.every(button => button.hidden), true);
+    assert.equal(controls.every(button => button.disabled), true);
+    assert.equal(drawPanel.innerHTML.includes('data-elimination-number="0"'), true);
+    assert.equal(drawPanel.innerHTML.includes('data-elimination-number="3"'), true);
+    assert.equal(callbacks[0].delay, 2000);
     callbacks.shift().callback();
-    assert.equal(chosen, true);
-    assert.match(result.textContent, eliminations === 0 ? /Nenhuma/ : new RegExp(`^${eliminations} alternativa`));
-    assert.equal(closed, false);
+    assert.equal(numberButtons[eliminations].classList.contains("chosen"), true);
+    assert.equal(drawPanel.classList.contains("is-revealed"), true);
     assert.equal(resumed, false);
-    assert.equal(callbacks[0].delay, 1200);
-    callbacks.shift().callback();
-    assert.equal(closed, true);
+    assert.equal(callbacks[0].delay, 650);
     if (eliminations) {
-      assert.equal(quiz.inert, true);
-      assert.equal(resumed, false);
       assert.equal(Object.values(options).filter(option => option.classes.has("eliminating")).length, eliminations);
-      assert.equal(callbacks[0].delay, 650);
-      callbacks.shift().callback();
-      assert.equal(quiz.inert, false);
-      assert.equal(Object.values(options).filter(option => option.classes.has("eliminated")).length, eliminations);
     }
+    callbacks.shift().callback();
+    assert.equal(drawPanel.isConnected, true);
+    assert.equal(skipButtons.every(button => button.hidden), true);
+    assert.equal(resumed, false);
+    assert.equal(callbacks[0].delay, 1000);
+    callbacks.shift().callback();
+    assert.equal(drawPanel.isConnected, false);
+    assert.equal(skipButtons.every(button => button.hidden === false), true);
+    assert.equal(Object.values(options).filter(option => option.classes.has("eliminated")).length, eliminations);
     assert.equal(resumed, true);
+    assert.equal(state.eliminationResult, eliminations);
+    assert.equal(state.eliminationResultQuestion, question);
+    assert.match(eliminateButton.innerHTML, new RegExp(`elimination-result-number">${eliminations}<`));
+    assert.equal(eliminateButton.classList.contains("elimination-result"), true);
     assert.equal(state.helpExpressionActive, false);
+    assert.equal(state.eliminationAnimationActive, false);
     assert.equal(options.A.disabled, false);
     assert.equal(Object.values(options).filter(option => option.disabled).length, eliminations);
     assert.equal(state.selected, options.B.disabled ? null : "B");
     assert.equal(confirmButton.disabled, options.B.disabled);
   });
 }
+
+test("eliminar nunca sorteia zero no nível fácil e aumenta a chance nos níveis altos", () => {
+  const useEliminateCode = section("function useEliminate()", "function useHint()");
+  const runRoll = (difficulty, randomValue) => {
+    const question = { difficulty, correct:"A" };
+    const state = { confirmed:false, level:0, selected:null, questions:[question], lifelines:{ eliminate:true } };
+    const drawPanel = {
+      classList:{ add() {}, remove() {} },
+      setAttribute() {},
+      remove() {}
+    };
+    const eliminateButton = { disabled:false, classList:{ add() {} } };
+    const confirmButton = { disabled:true };
+    const lifelines = { appendChild() {} };
+    const context = vm.createContext({
+      state,
+      document:{
+        querySelector(selector) {
+          if (selector === "#questionBottomTimer") return {};
+          if (selector === "#eliminateLifeline") return eliminateButton;
+          if (selector === "#confirmAnswer") return confirmButton;
+          if (selector === ".quiz-side-panel .lifelines") return lifelines;
+          return null;
+        },
+        querySelectorAll:() => [],
+        createElement:() => drawPanel
+      },
+      Math:{ random:() => randomValue },
+      pauseQuestionTimer:() => null,
+      updateQuestionExpression() {},
+      setTimeout() {}
+    });
+    vm.runInContext(`${eliminationWeightsCode}\n${useEliminateCode}`, context);
+    context.useEliminate();
+    return state.eliminationResult;
+  };
+
+  assert.equal(runRoll(1, 0), 1);
+  assert.equal(runRoll(2, .29), 0);
+  assert.equal(runRoll(2, .30), 1);
+  assert.equal(runRoll(3, .35), 0);
+  assert.equal(runRoll(3, .36), 1);
+  assert.equal(runRoll(4, .39), 0);
+  assert.equal(runRoll(4, .40), 1);
+});
 
 test("resposta e parada usam os valores anunciados", () => {
   for (const correct of [false, true]) {

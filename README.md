@@ -108,7 +108,7 @@ O catálogo principal usa os nove arquivos JSON de `banco-perguntas/` (18.082 pe
 
 Para validar os arquivos e atualizar o seed de uma instalação nova e a migração de catálogo para uma instalação existente, execute `node scripts\\generate-quiz-catalog.js`; `node scripts\\generate-quiz-catalog.js --check` confere se estão sincronizados. Em instalações já existentes, aplique uma única vez [20261226_import_bible_questions.sql](./migrations/20261226_import_bible_questions.sql) no banco. Não reaplique essa migração. O build Vercel publica os JSON junto ao site.
 
-Os pesos da roleta são configurados em `eliminationWeights` no `app.js`, na ordem de 0, 1, 2 e 3 alternativas eliminadas. Para os níveis 1 a 4, as chances são, respectivamente: 25/50/20/5%, 30/50/17/3%, 36/50/12/2% e 40/50/9/1%.
+Os pesos da roleta são configurados em `eliminationWeights` no `app.js`, na ordem de 0, 1, 2 e 3 alternativas eliminadas. No nível fácil, zero alternativas nunca são sorteadas; nos níveis seguintes, as chances de zero aumentam. Para os níveis 1 a 4, as chances são: 0/75/20/5%, 30/50/17/3%, 36/50/12/2% e 40/50/9/1%.
 
 ## Distrito
 
@@ -116,7 +116,7 @@ O cadastro exige um nome de usuário único neste navegador: 3–20 caracteres, 
 
 ## Personagens e loja
 
-O jogo carrega as bases, cabelos, tons de pele, roupas e expressões de `Imagens/personagens-jogo/`, conforme os caminhos definidos em `dados.json`. As camadas SVG usam o mesmo `viewBox` e são desenhadas na ordem do catálogo. As expressões do pacote são controladas pelo jogo; a expressão normal usa a animação de piscada de quatro segundos. A cor dos olhos pode ser Castanho, Verde ou Azul; o jogo recolore os elementos `.iris` da expressão sem alterar pupilas, pálpebras ou brilhos.
+O jogo carrega as bases, cabelos, tons de pele, roupas e expressões de `Imagens/personagens-jogo/`, conforme os caminhos definidos em `dados.json`. As camadas SVG usam o mesmo `viewBox` e são desenhadas na ordem do catálogo. As expressões do pacote são controladas pelo jogo; a expressão normal usa a animação de piscada de quatro segundos. A cor dos olhos pode ser Castanho, Verde ou Azul; o jogo recolore os elementos `.iris` da expressão sem alterar pupilas, pálpebras ou brilhos. Nas dicas, os personagens usam combinações aleatórias da categoria Tempos Bíblicos, compatíveis com o gênero do nome, e a posição da resposta correta alterna para evitar repetições consecutivas.
 
 As roupas são compradas por **conjunto completo**. Estilo Geral é gratuito; Tempos Bíblicos custa 150 talentos, Soldados 200, Esportes 150, Profissões 350 e Adventista 500. Trocar entre conjuntos já disponíveis não tem custo adicional. A troca de tom de pele, estilo ou cor do cabelo e dos olhos custa 20 talentos por opção quando a personalização já foi concluída; a primeira personalização continua gratuita.
 
