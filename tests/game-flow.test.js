@@ -158,6 +158,9 @@ test("nova rodada usa seleção na faixa inicial e confirmação de resposta com
   assert.match(quizAppStyle, /linear-gradient\(180deg,#112B4A 0,#112B4A var\(--quiz-header-height\),#F3F4F6 var\(--quiz-header-height\),#F3F4F6 100%\)/);
   assert.doesNotMatch(quizAppStyle, /Fundo-Uniaene-1\.svg/);
   assert.match(stylesSource, /\.quiz-side-character \{[^}]*url\("Imagens\/Fundo-Uniaene-1\.svg"\)/);
+  assert.match(stylesSource, /\.quiz-side-character \{[\s\S]*linear-gradient\(90deg, rgba\(8,24,45,\.96\)/);
+  assert.match(stylesSource, /\.quiz-side-character:before \{[^}]*z-index:0;[^}]*background:radial-gradient/);
+  assert.match(stylesSource, /\.quiz-side-character > \.svg-avatar \{ position:absolute; inset:0; z-index:1; \}/);
   assert.equal(fs.existsSync(path.join(__dirname, "..", "Imagens", "Fundo-Uniaene-1.svg")), true);
   assert.match(source, /<p>Em busca do povo da Bíblia\.<\/p>/);
   assert.match(stylesSource, /\.quiz-lifeline-area > \.answer-confirmation \{ grid-area:1 \/ 1; \}/);
