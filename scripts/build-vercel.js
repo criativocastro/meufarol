@@ -2,11 +2,10 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
-const { listCharacterFiles, readCombinationFiles } = require("../server");
 
 const root = path.join(__dirname, "..");
 const publicFiles = [
-  "index.html", "styles.css", "device-preview.css", "challenge.css", "supabase-config.js", "cloud.js", "app.js",
+  "index.html", "styles.css", "device-preview.css", "challenge.css", "supabase-config.js", "cloud.js", "character-catalog.js", "app.js",
   "cloud-account.js", "library.js", "challenge.js", "device-preview.js"
 ];
 
@@ -27,19 +26,26 @@ function checkSupabaseConfig() {
 async function build(output = path.join(root, "dist")) {
   checkSupabaseConfig();
   fs.rmSync(output, { recursive:true, force:true });
-  fs.mkdirSync(path.join(output, "dados"), { recursive:true });
+  fs.mkdirSync(output, { recursive:true });
   for (const file of publicFiles) fs.copyFileSync(path.join(root, file), path.join(output, file));
   fs.cpSync(path.join(root, "banco-perguntas"), path.join(output, "banco-perguntas"), { recursive:true });
   fs.cpSync(path.join(root, "ebooks"), path.join(output, "ebooks"), { recursive:true });
   // Na versão publicada não há servidor para gravar arquivos, então o Estúdio fica de fora.
   fs.appendFileSync(path.join(output, "supabase-config.js"), "\nwindow.MEU_FAROL_PUBLISHED = true;\n");
+  const characterPackage = path.join("Imagens", "personagens-jogo");
+  const libraryAssets = path.join("Imagens", "Biblioteca");
   fs.cpSync(path.join(root, "Imagens"), path.join(output, "Imagens"), {
     recursive:true,
-    filter:source => fs.statSync(source).isDirectory() || source.toLowerCase().endsWith(".svg")
+    filter:source => {
+      const relative = path.relative(root, source);
+      const directory = fs.statSync(source).isDirectory();
+      const isCharacterPackage = relative === characterPackage || relative.startsWith(`${characterPackage}${path.sep}`);
+      const isLibrary = relative === libraryAssets || relative.startsWith(`${libraryAssets}${path.sep}`);
+      if (directory) return relative === "Imagens" || isCharacterPackage || isLibrary;
+      return relative === path.join(characterPackage, "dados.json") ||
+        ((isCharacterPackage || isLibrary) && source.toLowerCase().endsWith(".svg"));
+    }
   });
-  const save = (name, value) => fs.writeFileSync(path.join(output, "dados", name), JSON.stringify(value));
-  for (const sex of ["male", "female"]) save(`arquivos-${sex}.json`, await listCharacterFiles(sex));
-  save("combinacoes-male.json", (await readCombinationFiles("male")).map(item => item.data.combination));
 }
 
 module.exports = { build };

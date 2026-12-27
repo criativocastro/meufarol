@@ -31,6 +31,7 @@ async function refreshCloudEconomy() {
   if (!economy || !Number.isSafeInteger(economy.balance) || economy.balance < 0 ||
       !Array.isArray(economy.sections) || !economy.sections.every(section => typeof section === "string") ||
       !Array.isArray(economy.books) || !economy.books.every(book => typeof book === "string") ||
+      !Array.isArray(economy.outfits) || !economy.outfits.every(outfit => typeof outfit === "string") ||
       !Number.isSafeInteger(economy.characterRevision) || economy.characterRevision < 0 ||
       !economy.wins || !economy.trophies || trophyModes.some(mode =>
         !Number.isSafeInteger(economy.wins[mode]) || economy.wins[mode] < 0 || !Array.isArray(economy.trophies[mode])) ||
@@ -40,6 +41,8 @@ async function refreshCloudEconomy() {
   state.wallet = economy.balance / 100;
   state.unlockedModes = ["PENTATEUCH", ...economy.sections];
   updateAggregateModes();
+  state.inventory.characterOutfits = economy.outfits;
+  gameStorage.setItem("biblia_inventory", JSON.stringify(state.inventory));
   state.characterRevision = economy.characterRevision;
   if (economy.profile) state.profile = economy.profile;
   const library = getLibraryData();

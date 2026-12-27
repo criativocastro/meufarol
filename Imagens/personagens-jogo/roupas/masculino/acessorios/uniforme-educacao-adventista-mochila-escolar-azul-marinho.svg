@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 534 630.38" width="534" height="630.38" role="img" aria-label="Mochila Escolar Azul-Marinho">
+<title>Mochila Escolar Azul-Marinho</title>
+<path d="M252.5,192 Q267.5,176 282.5,192" fill="none" stroke="#0e2e57" stroke-width="6" stroke-linecap="round"/>
+<path d="M225.5,184 C213.5,218 212.5,272 215.5,332 L226.5,332 C224.5,272 226.5,222 236.5,192 Z" fill="#123a6d"/>
+<path d="M225.5,184 C213.5,218 212.5,272 215.5,332" fill="none" stroke="#5f9fd6" stroke-width="2.6" opacity="0.85"/>
+<rect x="215.5" y="294" width="12" height="9" rx="2" fill="#0c284c"/>
+<path d="M309.5,184 C321.5,218 322.5,272 319.5,332 L308.5,332 C310.5,272 308.5,222 298.5,192 Z" fill="#123a6d"/>
+<path d="M309.5,184 C321.5,218 322.5,272 319.5,332" fill="none" stroke="#5f9fd6" stroke-width="2.6" opacity="0.85"/>
+<rect x="307.5" y="294" width="12" height="9" rx="2" fill="#0c284c"/>
+</svg>

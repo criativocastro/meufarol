@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 534 630.38" width="534" height="630.38" role="img" aria-label="Saia longa xadrez">
+<title>Saia longa xadrez</title>
+<path d="M230.5,300 L304.5,300 C319.5,380 345.5,496 351.5,556 Q267.5,570 183.5,556 C189.5,496 215.5,380 230.5,300 Z" fill="#5d4a3a"/>
+<clipPath id="ps"><path d="M230.5,300 L304.5,300 C319.5,380 345.5,496 351.5,556 Q267.5,570 183.5,556 C189.5,496 215.5,380 230.5,300 Z"/></clipPath>
+<g clip-path="url(#ps)">
+<rect x="180" y="188" width="180" height="11" fill="#c9b18c" opacity="0.45"/>
+<rect x="180" y="214" width="180" height="11" fill="#c9b18c" opacity="0.45"/>
+<rect x="180" y="240" width="180" height="11" fill="#c9b18c" opacity="0.45"/>
+<rect x="180" y="266" width="180" height="11" fill="#c9b18c" opacity="0.45"/>
+<rect x="180" y="292" width="180" height="11" fill="#c9b18c" opacity="0.45"/>
+<rect x="180" y="318" width="180" height="11" fill="#c9b18c" opacity="0.45"/>
+<rect x="180" y="344" width="180" height="11" fill="#c9b18c" opacity="0.45"/>
+<rect x="180" y="370" width="180" height="11" fill="#c9b18c" opacity="0.45"/>
+<rect x="180" y="396" width="180" height="11" fill="#c9b18c" opacity="0.45"/>
+<rect x="180" y="422" width="180" height="11" fill="#c9b18c" opacity="0.45"/>
+<rect x="180" y="448" width="180" height="11" fill="#c9b18c" opacity="0.45"/>
+<rect x="180" y="474" width="180" height="11" fill="#c9b18c" opacity="0.45"/>
+<rect x="180" y="500" width="180" height="11" fill="#c9b18c" opacity="0.45"/>
+<rect x="180" y="526" width="180" height="11" fill="#c9b18c" opacity="0.45"/>
+<rect x="180" y="552" width="180" height="11" fill="#c9b18c" opacity="0.45"/>
+<rect x="180" y="578" width="180" height="11" fill="#c9b18c" opacity="0.45"/>
+<rect x="190" y="170" width="11" height="420" fill="#c9b18c" opacity="0.45"/>
+<rect x="216" y="170" width="11" height="420" fill="#c9b18c" opacity="0.45"/>
+<rect x="242" y="170" width="11" height="420" fill="#c9b18c" opacity="0.45"/>
+<rect x="268" y="170" width="11" height="420" fill="#c9b18c" opacity="0.45"/>
+<rect x="294" y="170" width="11" height="420" fill="#c9b18c" opacity="0.45"/>
+<rect x="320" y="170" width="11" height="420" fill="#c9b18c" opacity="0.45"/>
+<rect x="346" y="170" width="11" height="420" fill="#c9b18c" opacity="0.45"/>
+</g>
+<rect x="229.5" y="296" width="76" height="13" rx="5" fill="#4f3e31"/>
+<rect x="228.5" y="295" width="78" height="12" rx="5" fill="#3a2c20"/><rect x="259.5" y="296.5" width="16" height="9" rx="2" fill="none" stroke="#d9a441" stroke-width="2.4"/>
+</svg>

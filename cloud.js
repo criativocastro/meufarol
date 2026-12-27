@@ -248,6 +248,9 @@ function createCloud(config, local, loadLibrary = loadSupabaseLibrary) {
     talentState:() => rpc("talent_state"),
     purchaseSection:(section, operation, price) => rpc("purchase_section", { p_section:section, p_operation:operation, p_expected_price:price }),
     purchaseBook:(book, operation, price) => rpc("purchase_book", { p_book:book, p_operation:operation, p_expected_price:price }),
+    purchaseCharacterOutfit:(outfit, operation, price) => rpc("purchase_character_outfit", {
+      p_outfit:outfit, p_operation:operation, p_expected_price:price
+    }),
     saveCharacter:(operation, revision, profile, cost) => rpc("character_save", {
       p_operation:operation, p_revision:revision, p_profile:profile, p_expected_cost:cost
     }),

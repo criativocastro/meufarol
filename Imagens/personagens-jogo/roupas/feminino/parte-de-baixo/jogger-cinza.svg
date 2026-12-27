@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 534 630.38" width="534" height="630.38" role="img" aria-label="Jogger cinza">
+<title>Jogger cinza</title>
+<path d="M223.5,302 L269.5,302 L265.5,402 L251.5,578 L219.5,578 C217.5,470 215.5,380 223.5,302 Z" fill="#8a8f98"/>
+<g transform="translate(535,0) scale(-1,1)"><path d="M223.5,302 L269.5,302 L265.5,402 L251.5,578 L219.5,578 C217.5,470 215.5,380 223.5,302 Z" fill="#8a8f98"/></g>
+<rect x="222.5" y="299" width="90" height="15" rx="4" fill="#797d85"/>
+<path d="M267.5,314 L267.5,356" stroke="#676b72" stroke-width="2.6"/>
+<circle cx="267.5" cy="307" r="3" fill="#ffffff"/>
+<path d="M226.5,318 q16,4 18,20" fill="none" stroke="#6b6f76" stroke-width="2.6"/>
+<path d="M308.5,318 q-16,4 -18,20" fill="none" stroke="#6b6f76" stroke-width="2.6"/>
+<rect x="218.5" y="558" width="34" height="18" rx="5" fill="#757981"/>
+<rect x="284.5" y="558" width="34" height="18" rx="5" fill="#757981"/>
+<path d="M260.5,316 l-2,16 M274.5,316 l2,16" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
+<path d="M236.5,406 L236.5,572" stroke="#7c8088" stroke-width="2.4" opacity="0.7"/>
+<path d="M298.5,406 L298.5,572" stroke="#7c8088" stroke-width="2.4" opacity="0.7"/>
+</svg>

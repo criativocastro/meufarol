@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 534 630.38" width="534" height="630.38" role="img" aria-label="Blusa listrada marinho">
+<title>Blusa listrada marinho</title>
+<path d="M248.5,168 C219.5,169 197.5,188 193.5,232 L189.5,258 L229.5,252 L232.5,262 C230.5,224 237.5,190 248.5,168 Z" fill="#ffffff"/><path d="M189.5,249 L229.5,245 L229.5,256 L189.5,258 Z" fill="#d8d8d8"/><g transform="translate(535,0) scale(-1,1)"><path d="M248.5,168 C219.5,169 197.5,188 193.5,232 L189.5,258 L229.5,252 L232.5,262 C230.5,224 237.5,190 248.5,168 Z" fill="#ffffff"/><path d="M189.5,249 L229.5,245 L229.5,256 L189.5,258 Z" fill="#d8d8d8"/></g>
+<path d="M250.5,174 C213.5,176 209.5,186 211.5,208 C226.5,244 230.5,296 223.5,334 Q267.5,334 311.5,334 C304.5,296 308.5,244 323.5,208 C325.5,186 321.5,176 284.5,174 Q267.5,187 250.5,174 Z" fill="#ffffff"/>
+<clipPath id="pt"><path d="M250.5,174 C213.5,176 209.5,186 211.5,208 C226.5,244 230.5,296 223.5,334 Q267.5,334 311.5,334 C304.5,296 308.5,244 323.5,208 C325.5,186 321.5,176 284.5,174 Q267.5,187 250.5,174 Z"/></clipPath>
+<g clip-path="url(#pt)">
+<rect x="180" y="196" width="180" height="7" fill="#22335c" opacity="0.85"/>
+<rect x="180" y="214" width="180" height="7" fill="#22335c" opacity="0.85"/>
+<rect x="180" y="232" width="180" height="7" fill="#22335c" opacity="0.85"/>
+<rect x="180" y="250" width="180" height="7" fill="#22335c" opacity="0.85"/>
+<rect x="180" y="268" width="180" height="7" fill="#22335c" opacity="0.85"/>
+<rect x="180" y="286" width="180" height="7" fill="#22335c" opacity="0.85"/>
+<rect x="180" y="304" width="180" height="7" fill="#22335c" opacity="0.85"/>
+<rect x="180" y="322" width="180" height="7" fill="#22335c" opacity="0.85"/>
+<rect x="180" y="340" width="180" height="7" fill="#22335c" opacity="0.85"/>
+<rect x="180" y="358" width="180" height="7" fill="#22335c" opacity="0.85"/>
+<rect x="180" y="376" width="180" height="7" fill="#22335c" opacity="0.85"/>
+<rect x="180" y="394" width="180" height="7" fill="#22335c" opacity="0.85"/>
+<rect x="180" y="412" width="180" height="7" fill="#22335c" opacity="0.85"/>
+<rect x="180" y="430" width="180" height="7" fill="#22335c" opacity="0.85"/>
+<rect x="180" y="448" width="180" height="7" fill="#22335c" opacity="0.85"/>
+<rect x="180" y="466" width="180" height="7" fill="#22335c" opacity="0.85"/>
+<rect x="180" y="484" width="180" height="7" fill="#22335c" opacity="0.85"/>
+<rect x="180" y="502" width="180" height="7" fill="#22335c" opacity="0.85"/>
+<rect x="180" y="520" width="180" height="7" fill="#22335c" opacity="0.85"/>
+<rect x="180" y="538" width="180" height="7" fill="#22335c" opacity="0.85"/>
+<rect x="180" y="556" width="180" height="7" fill="#22335c" opacity="0.85"/>
+<rect x="180" y="574" width="180" height="7" fill="#22335c" opacity="0.85"/>
+</g>
+<path d="M228.5,240 C232.5,290 225.5,328 234.5,332 L245.5,332 C237.5,300 237.5,250 241.5,215 Z" fill="#000" opacity="0.07"/>
+<path d="M306.5,240 C302.5,290 309.5,328 300.5,332 L289.5,332 C297.5,300 297.5,250 293.5,215 Z" fill="#000" opacity="0.07"/>
+<path d="M247.5,172 Q267.5,192 287.5,172 L287.5,184 Q267.5,204 247.5,184 Z" fill="#d1d1d1"/>
+</svg>

@@ -243,13 +243,16 @@ function readStoredState() {
     gameStorage.setItem("biblia_unlocked_modes", JSON.stringify(["PENTATEUCH"]));
     gameStorage.setItem("biblia_sections_initialized", "true");
   }
+  const inventory = JSON.parse(gameStorage.getItem("biblia_inventory") ||
+    '{"skins":[],"hair":[],"outfits":[],"backgrounds":[],"glasses":[],"hats":[],"accessories":[]}');
+  inventory.characterOutfits ||= [];
   return {
     playerName: gameStorage.getItem("biblia_player") || "",
     // Na nuvem, a conta e a sessão vêm do Supabase.
     account: cloud.enabled ? null : JSON.parse(gameStorage.getItem("biblia_account") || JSON.stringify(defaultAccount)),
     loggedIn: !cloud.enabled && gameStorage.getItem("biblia_logged_in") === "true",
     profile: JSON.parse(gameStorage.getItem("biblia_profile") || '{"sex":"male","skin":"#D98A6A","hairStyle":"bagunçado","eyeColor":"#5B3A29","hairColor":"#A44A32","outfit":"laranja","emotion":"neutral"}'),
-    inventory: JSON.parse(gameStorage.getItem("biblia_inventory") || '{"skins":[],"hair":[],"outfits":[],"backgrounds":[],"glasses":[],"hats":[],"accessories":[]}'),
+    inventory,
     wallet: Number(gameStorage.getItem("biblia_wallet") || 0),
     sound: gameStorage.getItem("biblia_sound") !== "off",
     profileConfigured: gameStorage.getItem("biblia_profile_configured") === "true",
@@ -281,138 +284,103 @@ let state = {
   secondsLeft: 30
 };
 
-const svgCharacterSlots = [
-  { id:"hair-back", label:"Cabelo atrás", order:0 },
-  { id:"base", label:"Modelo base alternativo", order:1 },
-  { id:"skin", label:"Pele e rosto", order:10 },
-  { id:"clothes", label:"Roupas anteriores", order:30 },
-  { id:"pants", label:"Calça", order:31 },
-  { id:"shirt", label:"Camisa", order:32 },
-  { id:"shoes", label:"Sapato", order:33 },
-  { id:"face", label:"Olhos e expressão", order:40 },
-  { id:"nose", label:"Nariz", order:45 },
-  { id:"mouth", label:"Boca", order:47 },
-  { id:"hair-front", label:"Cabelo à frente", order:50 },
-  { id:"accessories", label:"Acessórios", order:60 }
-];
-const svgCatalogs = { male:{ files:null, error:"" }, female:{ files:null, error:"" } };
-const svgCatalogRequests = { male:0, female:0 };
-const svgBases = { male:"Imagens/Masculino/Base-Masculina.svg", female:"Imagens/Feminino/Base-Feminina.svg" };
-const defaultCharacterId = "bafac759-2176-404d-9b92-e2d8d03df70a";
-const defaultCharacter = { selections:null, error:"" };
+const characterCatalogState = { data:null, error:"" };
+let characterCatalogRequest = 0;
 const hintSampleProfile = { sex:"male" };
-
-function svgSelections(profile, sex) {
-  return profile.svgParts?.[sex] || (sex === "male" ? defaultCharacter.selections : null) || {};
-}
-
-function needsDefaultCharacter(profile, sex) {
-  return sex === "male" && !profile.svgParts?.male;
-}
 
 function refreshSvgAvatars() {
   document.querySelectorAll(".svg-avatar").forEach(element => {
-    const profile = element.dataset.avatarSource === "hint" ? hintSampleProfile : state.profile;
-    element.outerHTML = avatarMarkup(element.dataset.emotion, element.dataset.compact === "true", profile);
-  });
-  if (document.querySelector("#svgOptions")) renderSvgOptions();
-}
-
-async function loadDefaultCharacter() {
-  try {
-    const response = await fetch("/api/personagens/combinacoes?sexo=male", { cache:"no-store" });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const combinations = await response.json();
-    if (!Array.isArray(combinations)) throw new Error("Lista de combinações inválida.");
-    const combination = combinations.find(item => item.id === defaultCharacterId);
-    if (!combination?.selections || typeof combination.selections !== "object") {
-      throw new Error("A combinação Homem Empresário não foi encontrada.");
-    }
-    const selections = {};
-    for (const slot of svgCharacterSlots) {
-      const reference = combination.selections[slot.id];
-      if (!reference || reference.hidden) {
-        selections[slot.id] = "";
-      } else if (reference.builtin && slot.id === "base") {
-        selections.base = "";
-      } else if (typeof reference.name === "string" && typeof reference.id === "string" &&
-                 reference.id === `pasta:${slot.id}:${reference.name}`) {
-        selections[slot.id] = reference.name;
-      } else {
-        throw new Error(`Peça inválida na combinação: ${slot.label}.`);
+    let profile = element.dataset.avatarSource === "hint" ? hintSampleProfile : state.profile;
+    if (element.dataset.avatarSource === "preview") {
+      try {
+        profile = JSON.parse(decodeURIComponent(element.dataset.avatarProfile));
+      } catch (error) {
+        console.error("Erro ao atualizar a prévia do conjunto:", error);
+        return;
       }
     }
-    defaultCharacter.selections = selections;
-    defaultCharacter.error = "";
-  } catch (error) {
-    defaultCharacter.error = error.message;
-    console.error("Erro ao carregar o personagem padrão:", error);
+    element.outerHTML = avatarMarkup(element.dataset.emotion, element.dataset.compact === "true", profile);
+  });
+}
+
+const eyeColorSvgCache = new Map();
+function eyeColoredSvgUrl(url, color) {
+  const cacheKey = `${url}|${color}`;
+  if (!eyeColorSvgCache.has(cacheKey)) {
+    const request = fetch(url).then(async response => {
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const source = await response.text();
+      const svg = new DOMParser().parseFromString(source, "image/svg+xml");
+      if (svg.querySelector("parsererror")) throw new Error("SVG de expressão inválido.");
+      const irises = svg.querySelectorAll(".iris");
+      if (!irises.length) return null;
+      irises.forEach(iris => iris.style.setProperty("fill", color));
+      const output = new XMLSerializer().serializeToString(svg.documentElement);
+      return URL.createObjectURL(new Blob([output], { type:"image/svg+xml" }));
+    });
+    eyeColorSvgCache.set(cacheKey, request);
+    request.catch(() => eyeColorSvgCache.delete(cacheKey));
   }
-  refreshSvgAvatars();
+  return eyeColorSvgCache.get(cacheKey);
 }
 
-function svgDefaultFace(files) {
-  const faces = files.filter(file => file.slot === "face");
-  return faces.find(file => /normal/i.test(file.name))?.name ||
-    faces.find(file => /feliz/i.test(file.name))?.name || faces[0]?.name || "";
-}
+document.addEventListener("load", event => {
+  const image = event.target;
+  if (!(image instanceof HTMLImageElement) || !image.dataset.eyeColor ||
+      image.dataset.eyeColorApplied === image.dataset.eyeColor) return;
+  const color = image.dataset.eyeColor;
+  image.dataset.eyeColorApplied = color;
+  eyeColoredSvgUrl(image.dataset.svgUrl, color).then(url => {
+    if (url && image.isConnected && image.dataset.eyeColorApplied === color) image.src = url;
+  }).catch(error => {
+    delete image.dataset.eyeColorApplied;
+    console.error("Erro ao aplicar a cor dos olhos:", error);
+  });
+}, true);
 
-function avatarMarkup(emotion = "neutral", compact = false, profile = state.profile) {
-  const sex = profile.sex === "female" ? "female" : "male";
-  const catalog = svgCatalogs[sex];
-  const files = catalog.files || [];
-  const selections = svgSelections(profile, sex);
-  const missingDefaultParts = needsDefaultCharacter(profile, sex) && catalog.files && defaultCharacter.selections
-    ? svgCharacterSlots.filter(slot => slot.id !== "base" && selections[slot.id] &&
-        !files.some(file => file.slot === slot.id && file.name === selections[slot.id])).map(slot => slot.label)
-    : [];
-  const defaultFace = selections.face === undefined ? svgDefaultFace(files) : selections.face;
-  const emotionPattern = { happy:/feliz/i, sad:/triste/i, worried:/medo/i }[emotion];
-  const expression = emotionPattern && !emotionPattern.test(defaultFace || "")
-    ? files.find(file => file.slot === "face" && emotionPattern.test(file.name)) : null;
-  const face = expression?.name || defaultFace;
-  const sadMouth = emotion === "sad" && selections.mouth
-    ? files.find(file => file.slot === "mouth" && /triste/i.test(file.name)) : null;
-  const selectedBase = files.find(file => file.slot === "base" && file.name === selections.base);
-  const layers = [{ url:selectedBase?.url || svgBases[sex], order:1 }];
-  for (const slot of svgCharacterSlots) {
-    if (slot.id === "base") continue;
-    const name = slot.id === "face" ? face : slot.id === "mouth" && sadMouth ? sadMouth.name : selections[slot.id];
-    const file = files.find(item => item.slot === slot.id && item.name === name);
-    if (file) layers.push({ url:file.url, order:slot.order });
+function avatarMarkup(emotion = "neutral", compact = false, profile = state.profile, lazy = false) {
+  const source = profile === hintSampleProfile ? "hint" :
+    profile !== state.profile ? "preview" : "player";
+  const profileAttribute = source === "preview"
+    ? ` data-avatar-profile="${encodeURIComponent(JSON.stringify(profile))}"` : "";
+  const opening = `<div class="svg-avatar${compact ? " compact" : ""}" data-emotion="${escapeHtml(emotion)}" data-compact="${compact}" data-avatar-source="${source}"${profileAttribute}>`;
+  if (!characterCatalogState.data) {
+    const message = characterCatalogState.error
+      ? "Não foi possível carregar o catálogo de personagens."
+      : "Carregando personagem…";
+    return `${opening}<span class="svg-avatar-error">${message}</span></div>`;
   }
-  return `<div class="svg-avatar${compact ? " compact" : ""}" data-emotion="${escapeHtml(emotion)}" data-compact="${compact}" data-avatar-source="${profile === hintSampleProfile ? "hint" : "player"}">
-    ${layers.map(layer => `<img src="${escapeHtml(layer.url)}" alt="" style="z-index:${layer.order}" />`).join("")}
-    ${catalog.error || (needsDefaultCharacter(profile, sex) && defaultCharacter.error)
-      ? `<span class="svg-avatar-error">Não foi possível carregar o personagem.</span>`
-      : missingDefaultParts.length ? `<span class="svg-avatar-error">Peças ausentes: ${escapeHtml(missingDefaultParts.join(", "))}.</span>` : ""}
-  </div>`;
-}
-
-async function loadSvgCatalog(sex) {
-  const request = ++svgCatalogRequests[sex];
   try {
-    const response = await fetch(`/api/personagens/arquivos?sexo=${sex}`, { cache:"no-store" });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const files = await response.json();
-    if (!Array.isArray(files) || files.some(file => !file || typeof file.slot !== "string" ||
-        typeof file.name !== "string" || typeof file.url !== "string" || !file.url.startsWith("/Imagens/") ||
-        (file.hairBack !== undefined && (file.slot !== "hair-front" || typeof file.hairBack !== "string")))) {
-      throw new Error("Catálogo de peças inválido.");
-    }
-    if (request !== svgCatalogRequests[sex]) return;
-    svgCatalogs[sex] = { files, error:"" };
+    const layers = CharacterCatalog.buildLayers(characterCatalogState.data, profile, emotion);
+    return `${opening}
+      ${layers.map(layer => `<img${lazy ? ' loading="lazy"' : ""} src="${escapeHtml(layer.url)}" data-svg-url="${escapeHtml(layer.url)}"${layer.eyeColor ? ` data-eye-color="${escapeHtml(layer.eyeColor)}"` : ""} alt="" style="z-index:${layer.order}" />`).join("")}
+    </div>`;
   } catch (error) {
-    if (request !== svgCatalogRequests[sex]) return;
-    svgCatalogs[sex] = { files:null, error:error.message };
-    console.error(`Erro ao carregar peças ${sex}:`, error);
+    console.error("Erro ao montar personagem:", error);
+    return `${opening}<span class="svg-avatar-error">Não foi possível montar o personagem.</span></div>`;
   }
-  refreshSvgAvatars();
 }
 
-loadDefaultCharacter();
-loadSvgCatalog("male");
-loadSvgCatalog("female");
+async function loadCharacterCatalog() {
+  const request = ++characterCatalogRequest;
+  try {
+    const response = await fetch("/Imagens/personagens-jogo/dados.json", { cache:"no-store" });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = CharacterCatalog.validateCatalog(await response.json());
+    if (request !== characterCatalogRequest) return;
+    characterCatalogState.data = data;
+    characterCatalogState.error = "";
+  } catch (error) {
+    if (request !== characterCatalogRequest) return;
+    characterCatalogState.error = error.message;
+    console.error("Erro ao carregar o catálogo de personagens:", error);
+  }
+  refreshSvgAvatars();
+  if (document.querySelector("#svgOptions")) renderSvgOptions();
+  if (state.screen === "shop") openShop(state.shopTab || "character", state.shopCategory || "estilo-geral");
+}
+
+loadCharacterCatalog();
 
 const modeOptionDetails = [
   ["PENTATEUCH","Pentateuco","Gênesis a Deuteronômio","▣"],
@@ -1266,11 +1234,23 @@ function openAccountFlow(mode, asPage = false) {
   });
 }
 
-function openCharacterCustomizer(mode = "initial") {
+function openCharacterCustomizer(mode = "initial", outfitId = null) {
   state.characterEditMode = mode;
   state.characterEditing = true;
   state.characterOriginalProfile = structuredClone(state.profile);
   state.characterPendingProfile = structuredClone(state.profile);
+  delete state.characterPendingProfile.svgParts;
+  if (characterCatalogState.data) {
+    state.characterPendingProfile.character = CharacterCatalog.characterOptions(
+      characterCatalogState.data, state.characterPendingProfile
+    );
+    if (outfitId) {
+      state.characterPendingProfile.character.outfitId = outfitId;
+      const outfit = characterCatalogState.data.conjuntos.find(item => item.id === outfitId);
+      const shirt = outfit?.variacoes_shirt?.find(item => item.item_id === outfit.itens.shirt);
+      if (shirt) state.characterPendingProfile.character.shirtColor = shirt.cor;
+    }
+  }
   app.innerHTML = `
     <div class="character-container">
       ${topNavMarkup()}
@@ -1279,17 +1259,14 @@ function openCharacterCustomizer(mode = "initial") {
         <h1>PERSONALIZE SEU PERSONAGEM</h1>
         <div class="character-layout">
           <section class="character-preview">
-            ${avatarMarkup("neutral")}
+            ${avatarMarkup("neutral", false, state.characterPendingProfile)}
           </section>
           <aside class="character-panel">
             <h2>PERSONALIZAR</h2>
             <div class="custom-mode-note">${mode === "initial" ? "Primeira personalização gratuita" : `Alterações pagas · ♛ ${characterCustomizationCost} por opção`}</div>
             <div class="custom-section">
               <strong>Sexo</strong>
-              <div class="sex-options">
-                <button class="sex-option ${state.profile.sex === "male" ? "selected" : ""}" data-sex="male">Masculino</button>
-                <button class="sex-option ${state.profile.sex === "female" ? "selected" : ""}" data-sex="female">Feminino</button>
-              </div>
+              <div class="sex-options" id="sexOptions"></div>
             </div>
             <div id="svgOptions"></div>
             <p id="svgCatalogStatus" class="svg-catalog-status" role="status"></p>
@@ -1307,64 +1284,114 @@ function openCharacterCustomizer(mode = "initial") {
   bindTopNav();
   bindCharacterCustomizer();
   renderSvgOptions();
-  loadSvgCatalog(state.profile.sex === "female" ? "female" : "male");
 }
 
 function renderSvgOptions() {
   const container = document.querySelector("#svgOptions");
   if (!container) return;
-  const sex = state.profile.sex === "female" ? "female" : "male";
-  const catalog = svgCatalogs[sex];
   const status = document.querySelector("#svgCatalogStatus");
-  document.querySelector("#characterReady").disabled = !catalog.files;
-  if (!catalog.files) {
+  const ready = document.querySelector("#characterReady");
+  if (!characterCatalogState.data) {
     container.replaceChildren();
-    status.textContent = catalog.error ? `Não foi possível carregar as peças: ${catalog.error}` : "Carregando peças…";
+    ready.disabled = true;
+    status.textContent = characterCatalogState.error
+      ? `Não foi possível carregar o catálogo: ${characterCatalogState.error}`
+      : "Carregando opções de personalização…";
     return;
   }
-  const selections = svgSelections(state.characterPendingProfile, sex);
-  status.textContent = "As opções dependem das pastas do sexo escolhido. Itens do desenho anterior não são aplicados ao novo modelo.";
-  const defaultUnavailable = needsDefaultCharacter(state.characterPendingProfile, sex) && !defaultCharacter.selections;
-  if (defaultUnavailable) {
-    status.textContent = defaultCharacter.error
-      ? `Não foi possível carregar Homem Empresário: ${defaultCharacter.error}`
-      : "Carregando personagem padrão…";
-    document.querySelector("#characterReady").disabled = true;
-  } else if (needsDefaultCharacter(state.characterPendingProfile, sex)) {
-    const missing = svgCharacterSlots.filter(slot => slot.id !== "base" && selections[slot.id] &&
-      !catalog.files.some(file => file.slot === slot.id && file.name === selections[slot.id]));
-    if (missing.length) {
-      status.textContent = `Peças ausentes no personagem padrão: ${missing.map(slot => slot.label).join(", ")}.`;
-      document.querySelector("#characterReady").disabled = true;
-    }
+  const data = characterCatalogState.data;
+  const profile = state.characterPendingProfile;
+  const sex = profile.sex === "female" ? "female" : "male";
+  const gender = sex === "female" ? "feminino" : "masculino";
+  const options = CharacterCatalog.characterOptions(data, profile);
+  profile.character = options;
+  const sexContainer = document.querySelector("#sexOptions");
+  if (sexContainer) {
+    sexContainer.innerHTML = [["male", "Masculino"], ["female", "Feminino"]].map(([value, name]) => {
+      const sampleProfile = { sex:value, character:CharacterCatalog.defaultOptions(data, value) };
+      return `
+        <button type="button" class="sex-option" data-sex="${value}" aria-pressed="${value === sex}"
+          aria-label="Escolher ${name}">
+          <span class="character-choice-preview character-choice-preview--head sex-option-preview" aria-hidden="true">
+            ${avatarMarkup("neutral", true, sampleProfile, true)}
+          </span>
+          <span class="sex-option-name">${name}</span>
+        </button>`;
+    }).join("");
+    sexContainer.querySelectorAll("[data-sex]").forEach(button => button.addEventListener("click", () => {
+      if (button.dataset.sex === state.characterPendingProfile.sex) return;
+      state.characterPendingProfile.sex = button.dataset.sex;
+      state.characterPendingProfile.character = CharacterCatalog.defaultOptions(data, button.dataset.sex);
+      state.profile = structuredClone(state.characterPendingProfile);
+      renderSvgOptions();
+    }));
   }
-  const selectedHair = catalog.files.find(file => file.slot === "hair-front" && file.name === selections["hair-front"]);
-  if (selectedHair?.hairBack && !catalog.files.some(file => file.slot === "hair-back" && file.name === selectedHair.hairBack)) {
-    status.textContent = `Cabelo atrás ausente: ${selectedHair.hairBack}.`;
-    document.querySelector("#characterReady").disabled = true;
-  }
-  container.innerHTML = svgCharacterSlots.map(slot => {
-    const files = catalog.files.filter(file => file.slot === slot.id);
-    if (!files.length && slot.id === "clothes") return "";
-    const selected = slot.id === "face" && selections.face === undefined ? svgDefaultFace(catalog.files) : selections[slot.id] || "";
-    const missing = selected && !files.some(file => file.name === selected);
-    return `<label class="svg-option"><strong>${slot.label}</strong><select data-svg-slot="${slot.id}" ${defaultUnavailable ? "disabled" : ""}>
-      <option value="">${slot.id === "base" ? "Base padrão" : "Sem camada"}</option>
-      ${missing ? `<option value="${escapeHtml(selected)}" selected>${escapeHtml(selected)} (arquivo ausente)</option>` : ""}
-      ${files.map(file => `<option value="${escapeHtml(file.name)}" ${file.name === selected ? "selected" : ""}>${escapeHtml(file.name)}</option>`).join("")}
-    </select></label>`;
-  }).join("");
-  container.querySelectorAll("[data-svg-slot]").forEach(select => select.addEventListener("change", () => {
-    state.characterPendingProfile.svgParts ||= {};
-    state.characterPendingProfile.svgParts[sex] ||= { ...svgSelections(state.characterPendingProfile, sex) };
-    const parts = state.characterPendingProfile.svgParts[sex];
-    if (select.dataset.svgSlot === "hair-front") {
-      const previous = catalog.files.find(file => file.slot === "hair-front" && file.name === parts["hair-front"]);
-      const selected = catalog.files.find(file => file.slot === "hair-front" && file.name === select.value);
-      if (selected?.hairBack) parts["hair-back"] = selected.hairBack;
-      else if (previous?.hairBack && parts["hair-back"] === previous.hairBack) parts["hair-back"] = "";
+  const outfits = data.conjuntos.filter(outfit => outfit.genero === gender &&
+    CharacterCatalog.canUseOutfit(outfit, state.inventory.characterOutfits || []));
+  const skins = data.tons_de_pele;
+  const hairs = data.cabelos.filter(hair => hair.genero === gender);
+  const outfit = data.conjuntos.find(item => item.id === options.outfitId);
+  const previewProfile = (key, value) => {
+    const previewOptions = { ...options, [key]:value };
+    if (key === "outfitId") {
+      const selectedOutfit = data.conjuntos.find(item => item.id === value);
+      const selectedShirt = selectedOutfit.variacoes_shirt?.find(item => item.item_id === selectedOutfit.itens.shirt);
+      if (selectedShirt) previewOptions.shirtColor = selectedShirt.cor;
+      else delete previewOptions.shirtColor;
     }
-    parts[select.dataset.svgSlot] = select.value;
+    return { ...profile, character:previewOptions };
+  };
+  const choiceButton = (key, label, value, name, previewType = "full", showName = true) => `
+    <button type="button" class="character-choice${showName ? "" : " character-choice--visual-only"}" data-character-option="${key}" data-value="${escapeHtml(value)}"
+      aria-pressed="${value === options[key]}" aria-label="${escapeHtml(`${label}: ${name}`)}">
+      <span class="character-choice-preview${previewType === "head" ? " character-choice-preview--head" : ""}" aria-hidden="true">${avatarMarkup("neutral", true, previewProfile(key, value), true)}</span>
+      ${showName ? `<span class="character-choice-name">${escapeHtml(name)}</span>` : ""}
+    </button>`;
+  const choiceGroup = (key, label, values, value, name, previewType = "full", showName = true) => `
+    <section class="custom-section character-choice-section">
+      <strong>${label}</strong>
+      <div class="character-choice-grid">
+        ${values.map(item => choiceButton(key, label, value(item), name(item), previewType, showName)).join("")}
+      </div>
+    </section>`;
+  const colorChoiceGroup = (key, label, values, value, name, color) => `
+    <section class="custom-section character-choice-section">
+      <strong>${label}</strong>
+      <div class="character-color-grid">
+        ${values.map(item => `
+          <button type="button" class="character-color-choice" data-character-option="${key}" data-value="${escapeHtml(value(item))}"
+            aria-pressed="${value(item) === options[key]}" aria-label="${escapeHtml(`${label}: ${name(item)}`)}"
+            title="${escapeHtml(name(item))}">
+            <span class="character-color-swatch" style="--choice-color:${escapeHtml(color(item))}" aria-hidden="true"></span>
+          </button>`).join("")}
+      </div>
+    </section>`;
+  const outfitChoices = outfits.map(item => choiceButton("outfitId", "Roupa", item.id, item.nome, "full", false)).join("");
+  const shirtVariants = outfit.variacoes_shirt || [];
+  container.innerHTML = [
+    colorChoiceGroup("skin", "Cor da pele", skins, item => item.slug, item => item.nome, item => item.hex),
+    choiceGroup("hairStyleId", "Estilo de cabelo", hairs, item => item.estilo_id, item => item.nome, "head", false),
+    colorChoiceGroup("hairColor", "Cor do cabelo", data.paleta_cabelo, item => item.slug, item => item.nome, item => item.hex),
+    colorChoiceGroup("eyeColor", "Cor dos olhos", data.paleta_olhos,
+      item => CharacterCatalog.eyeColorId(item), item => item.nome, item => item.hex),
+    `<section class="custom-section character-choice-section"><strong>Escolha sua Roupa</strong>
+      <div class="character-choice-grid">${outfitChoices}</div></section>`,
+    shirtVariants.length > 1
+      ? choiceGroup("shirtColor", "Cor da roupa", shirtVariants, item => item.cor, item => item.cor_nome, "full", false)
+      : ""
+  ].join("");
+  ready.disabled = false;
+  status.textContent = "Roupas pagas podem ser equipadas após a compra na loja. Tons de pele e cabelos ficam disponíveis para personalização.";
+  container.querySelectorAll("button[data-character-option]").forEach(control => control.addEventListener("click", () => {
+    const key = control.dataset.characterOption;
+    options[key] = control.dataset.value;
+    if (key === "outfitId") {
+      const selectedOutfit = data.conjuntos.find(item => item.id === options.outfitId);
+      const selectedShirt = selectedOutfit.variacoes_shirt?.find(item => item.item_id === selectedOutfit.itens.shirt);
+      if (selectedShirt) options.shirtColor = selectedShirt.cor;
+      else delete options.shirtColor;
+    }
+    profile.character = { ...options };
     state.profile = structuredClone(state.characterPendingProfile);
     renderSvgOptions();
   }));
@@ -1375,6 +1402,7 @@ function bindCharacterCustomizer() {
   let pendingOperation;
   const finishCustomization = () => {
     state.characterEditing = false;
+    delete state.characterPendingProfile.svgParts;
     state.profile = structuredClone(state.characterPendingProfile);
     gameStorage.setItem("biblia_profile", JSON.stringify(state.profile));
     state.profileConfigured = true;
@@ -1385,15 +1413,6 @@ function bindCharacterCustomizer() {
     else if (state.screen === "district") renderDistrict();
     else renderLobby();
   };
-  document.querySelectorAll("[data-sex]").forEach(button => button.addEventListener("click", () => {
-    const sex = button.dataset.sex;
-    state.characterPendingProfile.sex = sex;
-    document.querySelectorAll("[data-sex]").forEach(item => item.classList.remove("selected"));
-    button.classList.add("selected");
-    state.profile = structuredClone(state.characterPendingProfile);
-    renderSvgOptions();
-    loadSvgCatalog(sex);
-  }));
   document.querySelector("#characterBack").addEventListener("click", () => {
     state.profile = structuredClone(state.characterOriginalProfile);
     state.characterEditing = false;
@@ -1404,24 +1423,10 @@ function bindCharacterCustomizer() {
     if (state.characterEditMode === "edit") {
       const original = state.characterOriginalProfile;
       const pending = state.characterPendingProfile;
-      const selectedValue = (profile, sex, slot) => {
-        const selected = svgSelections(profile, sex)[slot];
-        return selected === undefined && slot === "face" ? svgDefaultFace(svgCatalogs[sex].files || []) : selected || "";
-      };
-      const changedCount = Number(original.sex !== pending.sex) + ["male","female"].reduce((total, sex) => {
-        const oldFront = selectedValue(original, sex, "hair-front");
-        const newFront = selectedValue(pending, sex, "hair-front");
-        const oldBack = selectedValue(original, sex, "hair-back");
-        const newBack = selectedValue(pending, sex, "hair-back");
-        const files = svgCatalogs[sex].files || [];
-        const oldPair = files.find(file => file.slot === "hair-front" && file.name === oldFront)?.hairBack;
-        const newPair = files.find(file => file.slot === "hair-front" && file.name === newFront)?.hairBack;
-        const automaticBack = newPair || (oldPair && oldBack === oldPair ? "" : oldBack);
-        const linkedBackChange = oldFront !== newFront && oldBack !== newBack && newBack === automaticBack;
-        return total + svgCharacterSlots.filter(slot =>
-          !(slot.id === "hair-back" && linkedBackChange) &&
-          selectedValue(original, sex, slot.id) !== selectedValue(pending, sex, slot.id)).length;
-      }, 0);
+      const oldOptions = CharacterCatalog.characterOptions(characterCatalogState.data, original);
+      const newOptions = CharacterCatalog.characterOptions(characterCatalogState.data, pending);
+      const changedCount = Number(original.sex !== pending.sex) +
+        ["skin", "hairStyleId", "hairColor", "eyeColor"].filter(key => oldOptions[key] !== newOptions[key]).length;
       cost = changedCount * characterCustomizationCost;
       if (typeof cloud === "undefined" || !cloud.enabled) {
         if (cost > state.wallet) {
@@ -1436,6 +1441,7 @@ function bindCharacterCustomizer() {
     if (typeof cloud !== "undefined" && cloud.enabled) {
       const panel = document.querySelector(".character-panel");
       const profile = structuredClone(state.characterPendingProfile);
+      delete profile.svgParts;
       const fingerprint = JSON.stringify([state.characterRevision, profile, cost]);
       if (!pendingOperation || pendingOperation.fingerprint !== fingerprint) {
         pendingOperation = { id:crypto.randomUUID(), fingerprint };
@@ -1465,7 +1471,8 @@ function bindCharacterCustomizer() {
 }
 
 function refreshCharacterPreview() {
-  document.querySelector(".character-preview").innerHTML = avatarMarkup("neutral");
+  const preview = document.querySelector(".character-preview");
+  if (preview) preview.innerHTML = avatarMarkup("neutral", false, state.characterPendingProfile || state.profile);
 }
 
 function editPlayerName() {
@@ -2547,26 +2554,38 @@ function closeModal() {
   }
 }
 
-function openShop(tab = "character") {
+function openShop(tab = "character", category = "estilo-geral") {
   if (state.screen !== "shop") state.shopReturnScreen = state.screen;
   state.screen = "shop";
-  const characterProducts = [
-    { id:"hoodie-blue", name:"Moletom Azul", category:"outfits", price:30, icon:"◈" },
-    { id:"glasses", name:"Óculos dourados", category:"glasses", price:30, icon:"◎" },
-    { id:"hat-gold", name:"Boné dourado", category:"hats", price:35, icon:"◆" },
-    { id:"cape", name:"Capa bíblica", category:"accessories", price:40, icon:"♜" },
-    { id:"hair-lilac", name:"Cabelo lilás", category:"hair", price:35, icon:"♢" },
-    { id:"skin-dark", name:"Tom especial", category:"skins", price:30, icon:"●" }
-  ];
-  const data = getLibraryData();
+  state.shopTab = tab;
+  state.shopCategory = category;
+  const libraryData = getLibraryData();
+  const characterData = characterCatalogState.data;
+  const activeCategory = characterData?.categorias.some(item => item.id === category)
+    ? category : "estilo-geral";
+  const sex = state.profile.sex === "female" ? "female" : "male";
+  const gender = sex === "female" ? "feminino" : "masculino";
   const products = tab === "books"
-    ? bibleBooks.map(book => ({ ...book, category:"books", icon:"▤" }))
+    ? bibleBooks.map(book => ({ ...book, type:"book", category:"books", icon:"▤" }))
     : tab === "paintings"
-      ? paintings.map(painting => ({ ...painting, category:"paintings" }))
-      : characterProducts;
-  const ownedProduct = product => product.category === "books" || product.category === "paintings"
-    ? data[product.category].includes(product.id)
-    : (state.inventory[product.category] || []).includes(product.id);
+      ? paintings.map(painting => ({ ...painting, type:"painting", category:"paintings" }))
+      : characterData
+        ? characterData.conjuntos.filter(outfit => outfit.genero === gender && outfit.categoria === activeCategory)
+          .map(outfit => ({ ...outfit, type:"outfit", price:CharacterCatalog.outfitPrice(outfit) }))
+        : [];
+  const ownedProduct = product => product.type === "outfit"
+    ? CharacterCatalog.canUseOutfit(product, state.inventory.characterOutfits || [])
+    : product.category === "books" || product.category === "paintings"
+      ? libraryData[product.category].includes(product.id)
+      : false;
+  const categoryName = Object.fromEntries((characterData?.categorias || []).map(item => [item.id, item.nome]));
+  const productPreview = outfit => {
+    const previewSex = outfit.genero === "feminino" ? "female" : "male";
+    const previewProfile = { sex:previewSex };
+    previewProfile.character = CharacterCatalog.defaultOptions(characterData, previewSex);
+    previewProfile.character.outfitId = outfit.id;
+    return avatarMarkup("neutral", true, previewProfile);
+  };
   app.innerHTML = `<main class="dashboard-app">
     ${topNavMarkup("shop")}
     <section class="navigation-page shop-modal">
@@ -2581,18 +2600,30 @@ function openShop(tab = "character") {
       <div class="shop-tabs" aria-label="Categorias da loja">
         ${[["character","Personagem"],["books","Livros"],["paintings","Quadros"]].map(([value,label]) => `<button class="${tab === value ? "active" : ""}" data-shop-tab="${value}">${label}</button>`).join("")}
       </div>
+      ${tab === "character" && characterData ? `<div class="shop-character-categories" aria-label="Categorias de roupas">
+        ${characterData.categorias.map(item => `<button class="${item.id === activeCategory ? "active" : ""}" data-shop-category="${item.id}">${escapeHtml(item.nome)}</button>`).join("")}
+      </div>` : ""}
+      ${tab === "character" && !characterData ? `<p class="svg-catalog-status" role="status">${characterCatalogState.error
+        ? `Não foi possível carregar a loja de personagens: ${escapeHtml(characterCatalogState.error)}`
+        : "Carregando os conjuntos de personagens…"}</p>` : ""}
       <div class="shop-grid">
         ${products.map(product=>{
           const owned = ownedProduct(product);
           const canAfford = state.wallet >= product.price;
-          const unavailable = tab === "character" || tab === "paintings";
+          const unavailable = product.type === "painting";
           const locked = product.category === "books" && !bookSectionUnlocked(product);
+          const actionLabel = product.type === "outfit"
+            ? owned ? "Equipar" : !canAfford ? `♛ ${formatTalents(product.price)} · saldo insuficiente` : `Comprar · ♛ ${formatTalents(product.price)}`
+            : owned ? "Adquirido" : locked ? `♛ ${formatTalents(product.price)} · Seção bloqueada`
+              : unavailable ? "Indisponível no novo cenário"
+                : !canAfford ? `♛ ${formatTalents(product.price)} · saldo insuficiente` : `♛ ${formatTalents(product.price)}`;
           return `<article class="shop-product">
-            <span class="shop-icon">${product.icon}</span>
+            ${product.type === "outfit" ? `<div class="shop-product-preview">${productPreview(product)}</div>` : `<span class="shop-icon">${product.icon}</span>`}
             <strong>${escapeHtml(product.name)}</strong>
+            ${product.type === "outfit" ? `<small>${escapeHtml(categoryName[product.categoria])} · ${product.genero === "feminino" ? "Feminino" : "Masculino"}</small>` : ""}
             ${product.chapters ? `<small>${product.chapters} capítulos</small>` : ""}
             ${locked ? `<small>Desbloqueie ${escapeHtml(product.section)}</small>` : ""}
-            <button class="shop-buy ${owned ? "owned" : !canAfford && !unavailable && !locked ? "insufficient" : ""}" data-product="${product.id}" ${owned || unavailable || locked ? "disabled" : ""}>${owned ? (locked ? "Adquirido · seção bloqueada" : tab === "character" ? "Adquirido · modelo anterior" : "Adquirido") : locked ? `♛ ${formatTalents(product.price)} · Seção bloqueada` : unavailable ? (tab === "paintings" ? "Indisponível no novo cenário" : `♛ ${formatTalents(product.price)} · Indisponível para o novo modelo`) : !canAfford ? `♛ ${formatTalents(product.price)} · saldo insuficiente` : `♛ ${formatTalents(product.price)}`}</button>
+            <button class="shop-buy ${owned ? "owned" : !canAfford && !unavailable && !locked ? "insufficient" : ""}" data-product="${product.id}" ${unavailable || locked || (owned && product.type !== "outfit") ? "disabled" : ""}>${actionLabel}</button>
             <p class="insufficient-balance" role="alert" hidden></p>
           </article>`;
         }).join("")}
@@ -2607,11 +2638,16 @@ function openShop(tab = "character") {
   document.querySelector("#shopCustomize")?.addEventListener("click", () => {
     openCharacterCustomizer("edit");
   });
-  document.querySelectorAll("[data-shop-tab]").forEach(button => button.addEventListener("click", () => openShop(button.dataset.shopTab)));
+  document.querySelectorAll("[data-shop-tab]").forEach(button => button.addEventListener("click", () => openShop(button.dataset.shopTab, activeCategory)));
+  document.querySelectorAll("[data-shop-category]").forEach(button => button.addEventListener("click", () => openShop(tab, button.dataset.shopCategory)));
   document.querySelectorAll(".shop-buy").forEach(button => button.addEventListener("click", async () => {
     const product = products.find(item => item.id === button.dataset.product);
-    if (!product || tab === "character" || tab === "paintings" || ownedProduct(product)) {
-      openShop(tab);
+    if (!product || (product.type !== "outfit" && (tab === "paintings" || ownedProduct(product)))) {
+      openShop(tab, activeCategory);
+      return;
+    }
+    if (product.type === "outfit" && ownedProduct(product)) {
+      openCharacterCustomizer("edit", product.id);
       return;
     }
     if (product.category === "books" && !bookSectionUnlocked(product)) {
@@ -2627,9 +2663,13 @@ function openShop(tab = "character") {
       nav.inert = true;
       button.dataset.economyOperation ||= crypto.randomUUID();
       try {
-        await cloud.purchaseBook(product.id, button.dataset.economyOperation, Math.round(product.price * 100));
+        if (product.type === "outfit") {
+          await cloud.purchaseCharacterOutfit(product.id, button.dataset.economyOperation, Math.round(product.price * 100));
+        } else {
+          await cloud.purchaseBook(product.id, button.dataset.economyOperation, Math.round(product.price * 100));
+        }
         await refreshCloudEconomy();
-        if (shop.isConnected) openShop(tab);
+        if (shop.isConnected) openShop(tab, activeCategory);
       } catch (error) {
         if (shop.isConnected) {
           const message = button.closest(".shop-product").querySelector(".insufficient-balance");
@@ -2639,7 +2679,7 @@ function openShop(tab = "character") {
           showModal(`<h2>Não foi possível concluir a compra</h2><p>${escapeHtml(error.message)}</p><div class="modal-actions"><button class="modal-primary" id="closePurchaseError">Entendi</button></div>`);
           document.querySelector("#closePurchaseError").addEventListener("click", closeModal);
         }
-        console.error("Erro ao comprar livro:", error);
+        console.error("Erro ao concluir compra:", error);
       } finally {
         shop.inert = false;
         nav.inert = false;
@@ -2651,9 +2691,13 @@ function openShop(tab = "character") {
       return;
     }
     state.wallet = Math.round((state.wallet - product.price) * 100) / 100;
-    if (product.category === "books" || product.category === "paintings") {
-      data[product.category].push(product.id);
-      saveLibraryData(data);
+    if (product.type === "book") {
+      libraryData.books.push(product.id);
+      saveLibraryData(libraryData);
+    } else if (product.type === "outfit") {
+      state.inventory.characterOutfits ||= [];
+      state.inventory.characterOutfits.push(product.id);
+      gameStorage.setItem("biblia_inventory", JSON.stringify(state.inventory));
     } else {
       state.inventory[product.category] = state.inventory[product.category] || [];
       state.inventory[product.category].push(product.id);
@@ -2665,7 +2709,7 @@ function openShop(tab = "character") {
       gameStorage.setItem("biblia_profile", JSON.stringify(state.profile));
     }
     gameStorage.setItem("biblia_wallet", state.wallet);
-    openShop(tab);
+    openShop(tab, activeCategory);
   }));
 }
 

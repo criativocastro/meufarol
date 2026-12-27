@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 534 630.38" width="534" height="630.38" role="img" aria-label="Jeans Universitário">
+<title>Jeans Universitário</title>
+<path d="M225.5,308 L269.5,308 L265.5,402 L255.5,578 L217.5,578 C215.5,470 217.5,380 225.5,308 Z" fill="#33507e"/>
+<g transform="translate(535,0) scale(-1,1)"><path d="M225.5,308 L269.5,308 L265.5,402 L255.5,578 L217.5,578 C215.5,470 217.5,380 225.5,308 Z" fill="#33507e"/></g>
+<rect x="224.5" y="305" width="86" height="15" rx="4" fill="#2c466e"/>
+<path d="M267.5,320 L267.5,356" stroke="#263c5e" stroke-width="2.6"/>
+<circle cx="267.5" cy="313" r="3" fill="#d9a441"/>
+<path d="M228.5,324 q16,4 18,20" fill="none" stroke="#273e62" stroke-width="2.6"/>
+<path d="M306.5,324 q-16,4 -18,20" fill="none" stroke="#273e62" stroke-width="2.6"/>
+<path d="M228.5,326 L222.5,570" stroke="#d9a441" stroke-width="2" stroke-dasharray="5 4" opacity="0.8"/>
+<path d="M306.5,326 L312.5,570" stroke="#d9a441" stroke-width="2" stroke-dasharray="5 4" opacity="0.8"/>
+<path d="M236.5,406 L236.5,572" stroke="#2d4871" stroke-width="2.4" opacity="0.7"/>
+<path d="M298.5,406 L298.5,572" stroke="#2d4871" stroke-width="2.4" opacity="0.7"/>
+</svg>

@@ -8,9 +8,13 @@ const { randomUUID } = require("node:crypto");
 const { execFileSync } = require("node:child_process");
 const { createChallengeEngine } = require("../challenge-engine");
 const { build:buildDeployment } = require("../scripts/build-economy-deployment");
+const CharacterCatalog = require("../character-catalog");
+const characterData = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "Imagens", "personagens-jogo", "dados.json"), "utf8"));
 
 const schema = fs.readFileSync(path.join(__dirname, "..", "supabase.sql"), "utf8");
 const resetEconomy = fs.readFileSync(path.join(__dirname, "..", "migrations", "20261225_reset_test_economy.sql"), "utf8");
+const characterOutfits = fs.readFileSync(path.join(__dirname, "..", "migrations", "20261227_character_outfits.sql"), "utf8");
+const characterEyeColors = fs.readFileSync(path.join(__dirname, "..", "migrations", "20261228_character_eye_colors.sql"), "utf8");
 const names = ["ana", "bia", "caio", "davi", "eva"];
 const ids = names.map((_, index) => `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`);
 
@@ -35,6 +39,8 @@ async function database({ migrated = true } = {}) {
   await db.exec(schema);
   await db.exec(schema);
   if (migrated) await db.exec(resetEconomy);
+  await db.exec(characterOutfits);
+  await db.exec(characterEyeColors);
   await db.exec(`create or replace function private.now_ms() returns bigint language sql volatile set search_path = ''
     as $$ select current_setting('test.now')::bigint $$; set test.now = '100000';`);
   for (const [index, id] of ids.entries()) {
@@ -225,7 +231,7 @@ test("criação pendente pode ser descartada sem cobrança e não é recriada de
 test("desafios usam o personagem salvo, não o avatar enviado pelo navegador", async () => {
   const { db, as } = await database();
   const [ana] = ids;
-  const profile = { sex:"female", svgParts:{ female:{ shirt:"autorizada.svg" } } };
+  const profile = { sex:"female", character:{ outfitId:"fem-conjunto-01" } };
   await db.query("insert into private.character_profiles values ($1, $2, 1)", [ana, profile]);
   await db.query("select private.apply_talent_transaction($1, $2, 5000, 'teste')", [ana, randomUUID()]);
   const sectionQuestions = Array.from({ length:5 }, (_, i) => ({ text:`Pergunta ${i}?`, options:["A","B","C","D"], correct:0 }));
@@ -236,7 +242,7 @@ test("desafios usam o personagem salvo, não o avatar enviado pelo navegador", a
   const input = {
     protocol:3, requestId:randomUUID(), kind:"section", level:1, fee:0,
     section:"PENTATEUCH",
-    avatar:{ sex:"male", svgParts:{ male:{ shirt:"não autorizada.svg" } } },
+    avatar:{ sex:"male", character:{ outfitId:"masc-conjunto-01" }, svgParts:{ male:{ shirt:"não autorizada.svg" } } },
     questions:sectionQuestions
   };
   const room = (await as(ana, "select public.challenge('create', $1) as value", [input]))[0].value;
@@ -369,9 +375,9 @@ test("compras no servidor validam saldo, seção, titularidade e repetição", a
   await assert.rejects(call(ana, "purchase_section", "POETRY", randomUUID()), /preço.*mudou/i);
   assert.deepEqual(await call(ana, "purchase_section", "POETRY", randomUUID(), 6000), { balance:6600, alreadyOwned:false });
   assert.deepEqual((await as(ana, "select public.talent_inventory() as result"))[0].result,
-    { sections:["HISTORY", "POETRY"], books:["book-16q3pe"] });
+    { sections:["HISTORY", "POETRY"], books:["book-16q3pe"], outfits:[] });
   assert.deepEqual((await as(bia, "select public.talent_inventory() as result"))[0].result,
-    { sections:[], books:[] });
+    { sections:[], books:[], outfits:[] });
   await db.query("delete from private.purchased_books where user_id = $1", [ana]);
   await assert.rejects(call(ana, "purchase_book", "book-16q3pe", bookOperation), /não está mais disponível/i);
   await assert.rejects(as(ana, "select * from private.purchased_books"), /permission denied/);
@@ -403,13 +409,42 @@ test("apenas a conta master confirmada recebe 500 talentos ao entrar", async () 
   await db.close();
 });
 
-test("personalização é salva e cobrada pelo servidor, incluindo cabelos vinculados", async () => {
+test("compras de conjuntos usam preço do catálogo, saldo e titularidade do servidor", async () => {
   const { db, as } = await database();
   const [ana, bia] = ids;
-  const initial = { sex:"female", svgParts:{ female:{ "hair-front":"", "hair-back":"" } } };
-  const changed = { sex:"female", svgParts:{ female:{
-    "hair-front":"Cabelo-Mulher-Frente-1.svg", "hair-back":"Cabelo-Mulher-Atrás1.svg"
-  } } };
+  const outfit = characterData.conjuntos.find(item => item.categoria === "tempos-biblicos" && item.genero === "masculino");
+  const price = CharacterCatalog.outfitPrice(outfit) * 100;
+  const operation = randomUUID();
+  const buy = async (user, id, request, expectedPrice = price) =>
+    (await as(user, "select public.purchase_character_outfit($1, $2, $3) as result",
+      [id, request, expectedPrice]))[0].result;
+  await db.query("select private.apply_talent_transaction($1, $2, 30000, 'saldo para teste')", [ana, randomUUID()]);
+  await assert.rejects(buy(ana, "inexistente", randomUUID()), /não encontrado/i);
+  await assert.rejects(buy(ana, outfit.id, randomUUID(), price + 100), /preço.*mudou/i);
+  assert.deepEqual(await buy(ana, outfit.id, operation), { balance:15000, alreadyOwned:false });
+  assert.deepEqual(await buy(ana, outfit.id, operation), { balance:15000, alreadyOwned:true });
+  await assert.rejects(buy(ana, outfit.id, operation, price + 100), /preço.*mudou/i);
+  const professional = characterData.conjuntos.find(item => item.categoria === "profissoes" && item.genero === "masculino");
+  await assert.rejects(buy(ana, professional.id, randomUUID(), CharacterCatalog.outfitPrice(professional) * 100), /insuficientes/i);
+  const profile = { sex:"male", character:CharacterCatalog.defaultOptions(characterData, "male") };
+  profile.character.outfitId = outfit.id;
+  assert.deepEqual((await as(ana, "select public.character_save($1, 0, $2, 0) as result",
+    [randomUUID(), profile]))[0].result.profile, profile);
+  await assert.rejects(as(bia, "select public.character_save($1, 0, $2, 0)",
+    [randomUUID(), profile]), /compre este conjunto/i);
+  assert.deepEqual((await as(ana, "select public.talent_inventory() as result"))[0].result,
+    { sections:[], books:[], outfits:[outfit.id] });
+  await assert.rejects(as(ana, "select * from private.purchased_character_outfits"), /permission denied/);
+  await db.close();
+});
+
+test("personalização salva pele, cabelo e olhos e cobra cada opção editável", async () => {
+  const { db, as } = await database();
+  const [ana, bia] = ids;
+  const initial = { sex:"female", character:CharacterCatalog.defaultOptions(characterData, "female") };
+  const changed = structuredClone(initial);
+  changed.character.hairStyleId = characterData.cabelos.find(item =>
+    item.genero === "feminino" && item.estilo_id !== changed.character.hairStyleId).estilo_id;
   const save = async (operation, revision, profile, cost = revision ? 2000 : 0) =>
     (await as(ana, "select public.character_save($1, $2, $3, $4) as result", [operation, revision, profile, cost]))[0].result;
   await db.query("select private.apply_talent_transaction($1, $2, 5000, 'teste')", [ana, randomUUID()]);
@@ -419,9 +454,20 @@ test("personalização é salva e cobrada pelo servidor, incluindo cabelos vincu
   assert.deepEqual(await save(operation, 1, changed), { balance:3000, profile:changed, revision:2 });
   await assert.rejects(save(operation, 1, initial), /já utilizado/i);
   await assert.rejects(save(randomUUID(), 1, initial), /CHARACTER_CONFLICT/);
-  await assert.rejects(save(randomUUID(), 2, { sex:"male", svgParts:{ female:{ face:"outra" } } }, 6000), /insuficientes/i);
+  const eyeChanged = structuredClone(changed);
+  eyeChanged.character.eyeColor = CharacterCatalog.eyeColorId(characterData.paleta_olhos.find(item => item.slug === "verde"));
+  await assert.rejects(save(randomUUID(), 2, eyeChanged, 0), /custo da personalização mudou/i);
+  assert.deepEqual(await save(randomUUID(), 2, eyeChanged, 2000), { balance:1000, profile:eyeChanged, revision:3 });
+  const invalid = structuredClone(changed);
+  invalid.character.hairStyleId = "não-existe";
+  await assert.rejects(save(randomUUID(), 3, invalid), /cabelo do personagem inválido/i);
+  const invalidEye = structuredClone(eyeChanged);
+  invalidEye.character.eyeColor = "azul";
+  await assert.rejects(save(randomUUID(), 3, invalidEye, 2000), /cor dos olhos inválida/i);
+  const male = { sex:"male", character:CharacterCatalog.defaultOptions(characterData, "male") };
+  await assert.rejects(save(randomUUID(), 3, male, 6000), /insuficientes/i);
   assert.deepEqual((await as(ana, "select public.character_profile() as result"))[0].result,
-    { profile:changed, revision:2 });
+    { profile:eyeChanged, revision:3 });
   assert.deepEqual((await as(bia, "select public.character_profile() as result"))[0].result,
     { profile:null, revision:0 });
   await assert.rejects(as(ana, "select * from private.character_profiles"), /permission denied/);
@@ -511,9 +557,12 @@ test("migração zera saldos e cancela salas antigas somente uma vez", async () 
 
   await db.exec(resetEconomy);
   const saves = (await db.query("select user_id, data, revision from public.player_saves order by user_id")).rows;
-  assert.deepEqual(JSON.parse(saves[0].data.biblia_profile), { sex:"female", outfit:"preservado" });
+  const migratedProfile = JSON.parse(saves[0].data.biblia_profile);
+  assert.equal(migratedProfile.sex, "female");
+  assert.equal(migratedProfile.outfit, "preservado");
+  assert.equal(migratedProfile.character.outfitId, "fem-conjunto-01");
   assert.deepEqual((await as(ana, "select public.character_profile() as result"))[0].result,
-    { profile:{ sex:"female", outfit:"preservado" }, revision:1 });
+    { profile:migratedProfile, revision:1 });
   assert.equal(saves[0].data.biblia_wallet, undefined);
   assert.equal(saves[0].data.biblia_economy_reset_v2, "done");
   assert.equal(saves[0].data.biblia_attempts_ana, '[{"score":5}]');
@@ -562,7 +611,7 @@ test("migração falha por inteiro quando a biblioteca salva é inválida", asyn
   await db.query("insert into public.challenge_wallets (user_id, balance) values ($1, 90000)", [ana]);
   await assert.rejects(db.exec(resetEconomy), /biblioteca inválida/i);
   await db.exec("rollback");
-  assert.equal(Number((await db.query("select count(*) as count from private.migration_history")).rows[0].count), 0);
+  assert.equal(Number((await db.query("select count(*) as count from private.migration_history where name = '20261225_reset_test_economy'")).rows[0].count), 0);
   assert.equal(Number((await db.query("select balance from public.challenge_wallets where user_id = $1", [ana])).rows[0].balance), 90000);
   assert.equal((await db.query("select data from public.player_saves where user_id = $1", [ana])).rows[0].data.biblia_wallet, "500");
   await db.close();
@@ -608,6 +657,6 @@ test("instalação combinada reverte também o esquema quando a migração falha
   await assert.rejects(db.exec(buildDeployment()), /biblioteca inválida/i);
   await db.exec("rollback");
   assert.equal(Number((await db.query("select price from private.book_catalogue where id = 'book-i595b7'")).rows[0].price), 777);
-  assert.equal(Number((await db.query("select count(*) as count from private.migration_history")).rows[0].count), 0);
+  assert.equal(Number((await db.query("select count(*) as count from private.migration_history where name = '20261225_reset_test_economy'")).rows[0].count), 0);
   await db.close();
 });

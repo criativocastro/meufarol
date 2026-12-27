@@ -3,6 +3,10 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const CharacterCatalog = require("../character-catalog");
+const characterCatalogData = CharacterCatalog.validateCatalog(JSON.parse(
+  fs.readFileSync(path.join(__dirname, "..", "Imagens", "personagens-jogo", "dados.json"), "utf8")
+));
 
 const source = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
 const stylesSource = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8");
@@ -459,6 +463,148 @@ test("avatar abre opções de personalização e preserva edição do jogador", 
   assert.equal(action, "ajuda");
 });
 
+test("personalização oferece amostras clicáveis que atualizam as opções do personagem", () => {
+  const buttons = [];
+  const sexButtons = [];
+  const container = {
+    html:"",
+    set innerHTML(value) {
+      this.html = value;
+      buttons.length = 0;
+      for (const match of value.matchAll(/<button\b([^>]*)>/g)) {
+        const attributes = Object.fromEntries([...match[1].matchAll(/([a-z-]+)="([^"]*)"/g)]
+          .map(attribute => [attribute[1], attribute[2]]));
+        if (!attributes["data-character-option"]) continue;
+        buttons.push({
+          dataset:{ characterOption:attributes["data-character-option"], value:attributes["data-value"] },
+          attributes,
+          handlers:{},
+          addEventListener(event, handler) { this.handlers[event] = handler; }
+        });
+      }
+    },
+    get innerHTML() { return this.html; },
+    querySelectorAll(selector) {
+      if (selector === ".character-choice-category") return [];
+      if (selector === "button[data-character-option]") return buttons;
+      return [];
+    }
+  };
+  const sexContainer = {
+    html:"",
+    set innerHTML(value) {
+      this.html = value;
+      sexButtons.length = 0;
+      for (const match of value.matchAll(/<button\b([^>]*)>/g)) {
+        const attributes = Object.fromEntries([...match[1].matchAll(/([a-z-]+)="([^"]*)"/g)]
+          .map(attribute => [attribute[1], attribute[2]]));
+        if (!attributes["data-sex"]) continue;
+        sexButtons.push({
+          dataset:{ sex:attributes["data-sex"] },
+          attributes,
+          handlers:{},
+          addEventListener(event, handler) { this.handlers[event] = handler; }
+        });
+      }
+    },
+    get innerHTML() { return this.html; },
+    querySelectorAll(selector) { return selector === "[data-sex]" ? sexButtons : []; }
+  };
+  const elements = {
+    "#svgOptions":container,
+    "#sexOptions":sexContainer,
+    "#svgCatalogStatus":{ textContent:"" },
+    "#characterReady":{ disabled:false }
+  };
+  const profile = { sex:"male", character:CharacterCatalog.defaultOptions(characterCatalogData, "male") };
+  const state = {
+    profile:structuredClone(profile),
+    characterPendingProfile:structuredClone(profile),
+    inventory:{ characterOutfits:[] }
+  };
+  const context = vm.createContext({
+    CharacterCatalog, characterCatalogState:{ data:characterCatalogData, error:"" }, state,
+    document:{ querySelector:selector => elements[selector] || null },
+    escapeHtml:value => String(value),
+    structuredClone:value => JSON.parse(JSON.stringify(value)),
+    avatarMarkup:(_emotion, _compact, previewProfile, lazy) => {
+      assert.equal(lazy, true);
+      return `<span class="sample-preview" data-sex="${previewProfile.sex}" data-outfit="${previewProfile.character.outfitId}" data-skin="${previewProfile.character.skin}"></span>`;
+    },
+    refreshCharacterPreview() {}
+  });
+  vm.runInContext(`${section("function renderSvgOptions()", "function bindCharacterCustomizer()")}\nglobalThis.renderOptions = renderSvgOptions;`, context);
+  context.renderOptions();
+
+  assert.doesNotMatch(container.innerHTML, /<select data-character-option/);
+  assert.match(container.innerHTML, /class="character-choice-preview"/);
+  assert.match(container.innerHTML, /aria-pressed="true"/);
+  assert.match(sexContainer.innerHTML, /Masculino/);
+  assert.match(sexContainer.innerHTML, /Feminino/);
+  assert.doesNotMatch(sexContainer.innerHTML, /Menino|Menina/);
+  assert.match(sexContainer.innerHTML, /character-choice-preview--head/);
+  assert.match(sexContainer.innerHTML, /data-sex="female"/);
+  const skinMarkup = container.innerHTML.match(/<button\b[^>]*data-character-option="skin"[^>]*>[\s\S]*?<\/button>/)[0];
+  assert.match(skinMarkup, /character-color-swatch/);
+  assert.doesNotMatch(skinMarkup, /sample-preview/);
+  const hairColorMarkup = container.innerHTML.match(/<button\b[^>]*data-character-option="hairColor"[^>]*>[\s\S]*?<\/button>/)[0];
+  assert.match(hairColorMarkup, /character-color-swatch/);
+  assert.doesNotMatch(hairColorMarkup, /sample-preview/);
+  const eyeColorMarkup = container.innerHTML.match(/<button\b[^>]*data-character-option="eyeColor"[^>]*>[\s\S]*?<\/button>/)[0];
+  assert.match(eyeColorMarkup, /character-color-swatch/);
+  assert.doesNotMatch(eyeColorMarkup, /sample-preview/);
+  const hairMarkup = container.innerHTML.match(/<button\b[^>]*data-character-option="hairStyleId"[^>]*>[\s\S]*?<\/button>/)[0];
+  assert.match(hairMarkup, /character-choice-preview--head/);
+  assert.match(hairMarkup, /character-choice--visual-only/);
+  assert.doesNotMatch(hairMarkup, /character-choice-name/);
+  const outfitMarkup = container.innerHTML.match(/<button\b[^>]*data-character-option="outfitId"[^>]*>[\s\S]*?<\/button>/)[0];
+  assert.match(outfitMarkup, /sample-preview/);
+  assert.doesNotMatch(outfitMarkup, /character-choice-preview--head/);
+  assert.match(outfitMarkup, /character-choice--visual-only/);
+  assert.doesNotMatch(outfitMarkup, /character-choice-name/);
+  assert.match(container.innerHTML, /Escolha sua Roupa/);
+  assert.doesNotMatch(container.innerHTML, /<summary|character-choice-category/);
+  assert(container.innerHTML.indexOf("Cor da pele") < container.innerHTML.indexOf("Estilo de cabelo"));
+  assert(container.innerHTML.indexOf("Estilo de cabelo") < container.innerHTML.indexOf("Cor do cabelo"));
+  assert(container.innerHTML.indexOf("Cor do cabelo") < container.innerHTML.indexOf("Cor dos olhos"));
+  assert(container.innerHTML.indexOf("Cor dos olhos") < container.innerHTML.indexOf("Escolha sua Roupa"));
+
+  sexButtons.find(button => button.dataset.sex === "female").handlers.click();
+  assert.equal(state.characterPendingProfile.sex, "female");
+  assert.equal(sexButtons.find(button => button.dataset.sex === "female").attributes["aria-pressed"], "true");
+  sexButtons.find(button => button.dataset.sex === "male").handlers.click();
+  assert.equal(state.characterPendingProfile.sex, "male");
+
+  const skinButton = buttons.find(button => button.dataset.characterOption === "skin" && button.dataset.value === "negra");
+  assert(skinButton);
+  skinButton.handlers.click();
+  assert.equal(state.characterPendingProfile.character.skin, "negra");
+  assert.equal(buttons.find(button => button.dataset.characterOption === "skin" && button.dataset.value === "negra").attributes["aria-pressed"], "true");
+
+  const eyeColorButton = buttons.find(button => button.dataset.characterOption === "eyeColor" && button.dataset.value === "eye-verde");
+  assert(eyeColorButton);
+  eyeColorButton.handlers.click();
+  assert.equal(state.characterPendingProfile.character.eyeColor, "eye-verde");
+
+  const outfitButton = buttons.find(button => button.dataset.characterOption === "outfitId" && button.dataset.value === "masc-conjunto-02");
+  assert(outfitButton);
+  outfitButton.handlers.click();
+  assert.equal(state.characterPendingProfile.character.outfitId, "masc-conjunto-02");
+});
+
+test("avatar publica a cor escolhida para a camada que recolore a íris", () => {
+  const profile = { sex:"male", character:CharacterCatalog.defaultOptions(characterCatalogData, "male") };
+  profile.character.eyeColor = "eye-azul";
+  const context = vm.createContext({
+    CharacterCatalog, characterCatalogState:{ data:characterCatalogData, error:"" },
+    state:{ profile }, hintSampleProfile:{}, escapeHtml:value => String(value)
+  });
+  vm.runInContext(`${section("function avatarMarkup(", "async function loadCharacterCatalog()")}\nglobalThis.renderAvatar = avatarMarkup;`, context);
+  const markup = context.renderAvatar("neutral", true, profile);
+  assert.match(markup, /data-eye-color="#3A6EA5"/);
+  assert.match(markup, /data-svg-url="\/Imagens\/personagens-jogo\/expressoes\/masculino\/normal-animado-parda\.svg"/);
+});
+
 test("níveis exigem troféus em ordem e contam até 36", () => {
   const sections = ["PENTATEUCH","HISTORY","POETRY","MAJOR","MINOR","GOSPEL_ACTS","PAULINE","GENERAL","REVELATION"];
   const context = vm.createContext({ modes, bibleBooks, state:{ unlockedModes:sections } });
@@ -675,36 +821,6 @@ test("cliques nos botões da confirmação não fecham o painel antes de suas a�
   assert.equal(closed, 0);
   capture({ target:{ closest:() => ({ closest:() => null }) } });
   assert.equal(closed, 1);
-});
-
-test("resposta errada usa rosto e boca tristes do sexo escolhido", () => {
-  const slots = [{ id:"face", order:40 }, { id:"mouth", order:47 }];
-  const files = sex => [
-    { slot:"face", name:`Expressão-${sex}-Tristeza.svg`, url:`/${sex}/tristeza.svg` },
-    { slot:"face", name:`Expressão-${sex}-Feliz.svg`, url:`/${sex}/feliz.svg` },
-    { slot:"mouth", name:"Boca-feliz.svg", url:`/${sex}/boca-feliz.svg` },
-    { slot:"mouth", name:"Boca-triste.svg", url:`/${sex}/boca-triste.svg` }
-  ];
-  const context = vm.createContext({
-    state:{ profile:{} }, svgCharacterSlots:slots,
-    svgCatalogs:{ male:{ files:files("Homem") }, female:{ files:files("Mulher") } },
-    svgBases:{ male:"/base-masculina.svg", female:"/base-feminina.svg" },
-    defaultCharacter:{ selections:null, error:"" }, hintSampleProfile:{},
-    svgSelections:profile => profile.parts,
-    needsDefaultCharacter:() => false, svgDefaultFace:() => "",
-    escapeHtml:value => value
-  });
-  vm.runInContext(section("function avatarMarkup(", "async function loadSvgCatalog("), context);
-  for (const [sex, name] of [["male","Homem"], ["female","Mulher"]]) {
-    const profile = { sex, parts:{ face:`Expressão-${name}-Feliz.svg`, mouth:"Boca-feliz.svg" } };
-    const sad = context.avatarMarkup("sad", true, profile);
-    assert.match(sad, new RegExp(`/${name}/tristeza\\.svg`));
-    assert.match(sad, new RegExp(`/${name}/boca-triste\\.svg`));
-    assert.doesNotMatch(sad, /boca-feliz/);
-    assert.match(context.avatarMarkup("neutral", true, profile), /boca-feliz/);
-    profile.parts.mouth = "";
-    assert.doesNotMatch(context.avatarMarkup("sad", true, profile), /boca-triste/);
-  }
 });
 
 for (const resumed of [false, true]) {

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 534 630.38" width="534" height="630.38" role="img" aria-label="Camisa com colete refletivo lima">
+<title>Camisa com colete refletivo lima</title>
+<path d="M248.5,168 C219.5,169 197.5,188 193.5,232 L189.5,364 L229.5,360 L232.5,262 C230.5,224 237.5,190 248.5,168 Z" fill="#2f6f4e"/><path d="M189.5,355 L229.5,351 L229.5,362 L189.5,364 Z" fill="#275e42"/><g transform="translate(535,0) scale(-1,1)"><path d="M248.5,168 C219.5,169 197.5,188 193.5,232 L189.5,364 L229.5,360 L232.5,262 C230.5,224 237.5,190 248.5,168 Z" fill="#2f6f4e"/><path d="M189.5,355 L229.5,351 L229.5,362 L189.5,364 Z" fill="#275e42"/></g>
+<path d="M250.5,174 C213.5,176 209.5,186 211.5,208 C226.5,244 230.5,310 223.5,348 Q267.5,348 311.5,348 C304.5,310 308.5,244 323.5,208 C325.5,186 321.5,176 284.5,174 Q267.5,187 250.5,174 Z" fill="#2f6f4e"/>
+<path d="M228.5,240 C232.5,290 225.5,342 234.5,346 L245.5,346 C237.5,300 237.5,250 241.5,215 Z" fill="#000" opacity="0.07"/>
+<path d="M306.5,240 C302.5,290 309.5,342 300.5,346 L289.5,346 C297.5,300 297.5,250 293.5,215 Z" fill="#000" opacity="0.07"/>
+<rect x="263.5" y="196" width="8" height="148" fill="#2b6748"/>
+<circle cx="267.5" cy="222" r="2.6" fill="#f2c230"/>
+<circle cx="267.5" cy="248" r="2.6" fill="#f2c230"/>
+<circle cx="267.5" cy="274" r="2.6" fill="#f2c230"/>
+<circle cx="267.5" cy="300" r="2.6" fill="#f2c230"/>
+<circle cx="267.5" cy="326" r="2.6" fill="#f2c230"/>
+<rect x="283.5" y="248" width="17" height="19" rx="2" fill="none" stroke="#25583e" stroke-width="2.2"/>
+<path d="M250.5,168 L284.5,168 L267.5,202 Z" fill="#2e6c4c"/><path d="M245.5,170 L267.5,194 L251.5,212 L235.5,182 Z" fill="#2c6849" stroke="#265b3f" stroke-width="1.4"/><path d="M289.5,170 L267.5,194 L283.5,212 L299.5,182 Z" fill="#2c6849" stroke="#265b3f" stroke-width="1.4"/><clipPath id="cpt"><path d="M250.5,174 C213.5,176 209.5,186 211.5,208 C226.5,244 230.5,310 223.5,348 Q267.5,348 311.5,348 C304.5,310 308.5,244 323.5,208 C325.5,186 321.5,176 284.5,174 Q267.5,187 250.5,174 Z"/></clipPath><g clip-path="url(#cpt)"><rect x="207.5" y="186" width="52" height="168" fill="#c9d64f"/><rect x="275.5" y="186" width="52" height="168" fill="#c9d64f"/><rect x="229.5" y="196" width="10" height="152" fill="#e8edf0"/><rect x="295.5" y="196" width="10" height="152" fill="#e8edf0"/><rect x="207.5" y="292" width="52" height="11" fill="#e8edf0"/><rect x="275.5" y="292" width="52" height="11" fill="#e8edf0"/><rect x="207.5" y="332" width="52" height="9" fill="#aab543"/><rect x="275.5" y="332" width="52" height="9" fill="#aab543"/></g>
+</svg>

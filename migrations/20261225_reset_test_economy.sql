@@ -108,8 +108,13 @@ begin
         (v_profile ? 'svgParts' and jsonb_typeof(v_profile->'svgParts') is distinct from 'object') then
         raise exception 'Perfil inválido para o usuário %.', v_save.user_id;
       end if;
-      perform private.character_slots(v_profile, 'male');
-      perform private.character_slots(v_profile, 'female');
+      v_profile := jsonb_set(
+        v_profile - 'svgParts',
+        '{character}',
+        private.character_profile_options(v_profile, v_profile->>'sex'),
+        true
+      );
+      v_data := jsonb_set(v_data, '{biblia_profile}', to_jsonb(v_profile::text), true);
       insert into private.character_profiles (user_id, profile, revision) values (v_save.user_id, v_profile, 1)
         on conflict (user_id) do nothing;
     end if;

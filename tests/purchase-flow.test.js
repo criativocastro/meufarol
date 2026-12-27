@@ -3,6 +3,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
+const CharacterCatalog = require("../character-catalog");
+const characterData = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "Imagens", "personagens-jogo", "dados.json"), "utf8"));
 
 const source = fs.readFileSync(path.join(__dirname, "..", "app.js"), "utf8");
 function section(start, end) {
@@ -35,6 +37,7 @@ test("compra de livro respeita preço por capítulo e saldo disponível", () => 
     let saved = false;
     const context = vm.createContext({
       state, app, modes:[{ value:"PENTATEUCH", name:"Pentateuco", books:["Livro"] }],
+      characterCatalogState:{ data:null, error:"" },
       bibleBooks:[{ id:"book", name:"Livro", section:"Pentateuco", chapters:50, price:50 }], paintings:[],
       getLibraryData:() => data,
       saveLibraryData() { saved = true; },
@@ -76,6 +79,7 @@ test("livro bloqueado não pode ser comprado até desbloquear sua seção", () =
   const app = { innerHTML:"" };
   const context = vm.createContext({
     state, app, modes:[{ value:"HISTORY", name:"Livros Históricos", books:["Josué"] }],
+    characterCatalogState:{ data:null, error:"" },
     bibleBooks:[{ id:"book", name:"Josué", section:"Livros Históricos", chapters:24, price:24 }], paintings:[],
     getLibraryData:() => data, saveLibraryData() {}, escapeHtml:value => value,
     gameStorage:{ setItem() {} }, topNavMarkup:() => "", bindTopNav() {},
@@ -288,21 +292,39 @@ test("preços dos 66 livros correspondem ao número de capítulos", () => {
   assert.ok(books.every(book => book.price === book.chapters));
 });
 
-test("alteração de personagem custa 20 por opção e respeita o saldo", () => {
-  for (const { balance, changes } of [{ balance:19, changes:1 }, { balance:20, changes:1 }, { balance:39, changes:2 }, { balance:40, changes:2 }]) {
+test("customizar pele, cabelo e olhos custa 20 por opção, mas trocar conjunto comprado não cobra de novo", () => {
+  for (const { balance, changes } of [
+    { balance:0, changes:0 }, { balance:19, changes:1 }, { balance:20, changes:1 },
+    { balance:39, changes:2 }, { balance:40, changes:2 },
+    { balance:59, changes:3 }, { balance:60, changes:3 }
+  ]) {
     const alert = { hidden:true };
     const buttons = {};
+    const original = {
+      sex:"male",
+      character:CharacterCatalog.defaultOptions(characterData, "male")
+    };
+    const pending = structuredClone(original);
+    if (changes >= 1) pending.character.skin = "negra";
+    if (changes === 2) pending.character.hairStyleId = characterData.cabelos.find(item =>
+      item.genero === "masculino" && item.estilo_id !== pending.character.hairStyleId).estilo_id;
+    if (changes === 3) {
+      pending.character.hairStyleId = characterData.cabelos.find(item =>
+        item.genero === "masculino" && item.estilo_id !== pending.character.hairStyleId).estilo_id;
+      pending.character.eyeColor = CharacterCatalog.eyeColorId(characterData.paleta_olhos.find(item => item.slug === "verde"));
+    }
+    if (changes === 0) pending.character.outfitId = "masc-conjunto-02";
     const state = {
       wallet:balance, characterEditMode:"edit",
-      characterOriginalProfile:{ sex:"male", male:{ base:"old" }, female:{} },
-      characterPendingProfile:{ sex:changes === 2 ? "female" : "male", male:{ base:"new" }, female:{} }
+      profile:structuredClone(original),
+      characterOriginalProfile:original,
+      characterPendingProfile:pending,
+      inventory:{ characterOutfits:["masc-conjunto-02"] }
     };
     let saved = false;
     const context = vm.createContext({
-      state, structuredClone, svgCatalogs:{ male:{ files:[] }, female:{ files:[] } },
-      svgCharacterSlots:[{ id:"base" }],
-      svgSelections:(profile, sex) => profile[sex],
-      svgDefaultFace:() => "",
+      state, structuredClone, CharacterCatalog,
+      characterCatalogState:{ data:characterData, error:"" },
       gameStorage:{ setItem() { saved = true; } }, renderLobby() {},
       document:{
         querySelectorAll:() => [],
@@ -312,6 +334,53 @@ test("alteração de personagem custa 20 por opção e respeita o saldo", () => 
           return buttons[selector] ||= { addEventListener(_event, handler) { this.click = handler; } };
         }
       }
+    });
+
+    test("a loja cobra o preço da categoria e registra a posse do conjunto", async () => {
+      const outfit = characterData.conjuntos.find(item => item.categoria === "tempos-biblicos" && item.genero === "masculino");
+      const state = {
+        screen:"lobby", wallet:150, profile:{ sex:"male" }, inventory:{ characterOutfits:[] }
+      };
+      const app = { innerHTML:"" };
+      const alert = { hidden:true };
+      const productButton = {
+        dataset:{ product:outfit.id },
+        addEventListener(_event, handler) { this.click = handler; },
+        closest() { return { querySelector:() => alert }; }
+      };
+      const stored = {};
+      const context = vm.createContext({
+        state, app, CharacterCatalog, characterCatalogState:{ data:characterData, error:"" },
+        bibleBooks:[], paintings:[], getLibraryData:() => ({ books:[], paintings:[] }),
+        saveLibraryData() {}, escapeHtml:value => String(value),
+        formatTalents:value => Number(value).toFixed(2).replace(".", ","),
+        bookSectionUnlocked:() => true, avatarMarkup:() => '<div class="svg-avatar"></div>',
+        topNavMarkup:() => "", bindTopNav() {},
+        gameStorage:{ setItem(key, value) { stored[key] = String(value); } },
+        document:{
+          querySelector(selector) {
+            if (selector === "#shopClose" || selector === "#shopCustomize") return { addEventListener() {} };
+            if (selector === ".shop-modal") return { inert:false, isConnected:true };
+            if (selector === ".top-nav") return { inert:false };
+            return null;
+          },
+          querySelectorAll(selector) {
+            if (selector === ".shop-buy") return [productButton];
+            return [];
+          }
+        }
+      });
+      vm.runInContext(
+        pricingCode + messageCode + section("function openShop(", "function getPlayerStorageKey("),
+        context
+      );
+      context.openShop("character", "tempos-biblicos");
+      assert.match(app.innerHTML, new RegExp(`data-product="${outfit.id}"`));
+      assert.match(app.innerHTML, /150,00/);
+      await productButton.click();
+      assert.equal(state.wallet, 0);
+      assert.deepEqual(state.inventory.characterOutfits, [outfit.id]);
+      assert.equal(JSON.parse(stored.biblia_inventory).characterOutfits[0], outfit.id);
     });
     vm.runInContext(customizationCostCode + messageCode + section("function bindCharacterCustomizer()", "function refreshCharacterPreview()"), context);
     context.bindCharacterCustomizer();
