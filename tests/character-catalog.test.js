@@ -37,7 +37,7 @@ test("catálogo e arquivos ativos de personagem estão completos", () => {
 
 test("conjuntos têm preços definidos por categoria e só os pagos exigem posse", () => {
   assert.deepEqual(CharacterCatalog.categoryPrices, {
-    "estilo-geral":0,
+    "estilo-geral":20,
     "tempos-biblicos":150,
     soldados:200,
     esportes:150,
@@ -46,9 +46,18 @@ test("conjuntos têm preços definidos por categoria e só os pagos exigem posse
   });
   for (const outfit of data.conjuntos) {
     const price = CharacterCatalog.outfitPrice(outfit);
-    assert.equal(CharacterCatalog.canUseOutfit(outfit, []), price === 0);
+    assert.equal(CharacterCatalog.canUseOutfit(outfit, []), false);
     assert.equal(CharacterCatalog.canUseOutfit(outfit, [outfit.id]), true);
   }
+});
+
+test("roupas gerais são liberadas na primeira personalização e depois exigem posse", () => {
+  const general = data.conjuntos.find(item => item.categoria === "estilo-geral");
+  const paid = data.conjuntos.find(item => item.categoria === "tempos-biblicos");
+  assert.equal(CharacterCatalog.canCustomizeOutfit(general, [], null, true), true);
+  assert.equal(CharacterCatalog.canCustomizeOutfit(general, [], null, false), false);
+  assert.equal(CharacterCatalog.canCustomizeOutfit(general, [], general.id, false), true);
+  assert.equal(CharacterCatalog.canCustomizeOutfit(paid, [], null, true), false);
 });
 
 test("camadas usam os novos modelos, tons, cabelos e expressões para os dois gêneros", () => {

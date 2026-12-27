@@ -81,7 +81,11 @@ const begin = "-- BEGIN GENERATED CHARACTER CATALOG";
 const end = "-- END GENERATED CHARACTER CATALOG";
 const files = [
   { file:path.join(root, "supabase.sql"), rows },
-  { file:path.join(root, "migrations", "20261227_character_outfits.sql"), rows:rows.filter(row => row.kind !== "eye-color") }
+  {
+    file:path.join(root, "migrations", "20261227_character_outfits.sql"),
+    rows:rows.filter(row => row.kind !== "eye-color").map(row =>
+      row.category === "estilo-geral" ? { ...row, price:0 } : row)
+  }
 ];
 let staleFiles = [];
 for (const { file, rows:fileRows } of files) {

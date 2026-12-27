@@ -1305,6 +1305,8 @@ function renderSvgOptions() {
   const gender = sex === "female" ? "feminino" : "masculino";
   const options = CharacterCatalog.characterOptions(data, profile);
   profile.character = options;
+  const firstCustomization = state.characterEditMode === "initial" && !state.profileFirstCustomizationUsed;
+  const ownedOutfits = state.inventory.characterOutfits || [];
   const sexContainer = document.querySelector("#sexOptions");
   if (sexContainer) {
     sexContainer.innerHTML = [["male", "Masculino"], ["female", "Feminino"]].map(([value, name]) => {
@@ -1327,7 +1329,7 @@ function renderSvgOptions() {
     }));
   }
   const outfits = data.conjuntos.filter(outfit => outfit.genero === gender &&
-    CharacterCatalog.canUseOutfit(outfit, state.inventory.characterOutfits || []));
+    CharacterCatalog.canCustomizeOutfit(outfit, ownedOutfits, options.outfitId, firstCustomization));
   const skins = data.tons_de_pele;
   const hairs = data.cabelos.filter(hair => hair.genero === gender);
   const outfit = data.conjuntos.find(item => item.id === options.outfitId);
@@ -1404,6 +1406,15 @@ function bindCharacterCustomizer() {
     state.characterEditing = false;
     delete state.characterPendingProfile.svgParts;
     state.profile = structuredClone(state.characterPendingProfile);
+    const selectedOutfit = characterCatalogState.data?.conjuntos.find(item =>
+      item.id === state.profile.character?.outfitId);
+    if (state.characterEditMode === "initial" && selectedOutfit?.categoria === "estilo-geral") {
+      state.inventory.characterOutfits ||= [];
+      if (!state.inventory.characterOutfits.includes(selectedOutfit.id)) {
+        state.inventory.characterOutfits.push(selectedOutfit.id);
+        gameStorage.setItem("biblia_inventory", JSON.stringify(state.inventory));
+      }
+    }
     gameStorage.setItem("biblia_profile", JSON.stringify(state.profile));
     state.profileConfigured = true;
     gameStorage.setItem("biblia_profile_configured", "true");
@@ -2554,29 +2565,39 @@ function closeModal() {
   }
 }
 
-function openShop(tab = "character", category = "estilo-geral") {
+function openShop(tab = "character", category = "estilo-geral", selectedGender = null) {
   if (state.screen !== "shop") state.shopReturnScreen = state.screen;
   state.screen = "shop";
-  state.shopTab = tab;
+  const activeTab = tab === "books" || tab === "purchases" ? tab : "character";
+  state.shopTab = activeTab;
   state.shopCategory = category;
   const libraryData = getLibraryData();
   const characterData = characterCatalogState.data;
   const activeCategory = characterData?.categorias.some(item => item.id === category)
     ? category : "estilo-geral";
-  const sex = state.profile.sex === "female" ? "female" : "male";
-  const gender = sex === "female" ? "feminino" : "masculino";
-  const products = tab === "books"
+  const profileGender = state.profile.sex === "female" ? "feminino" : "masculino";
+  const gender = selectedGender === "feminino" || selectedGender === "masculino"
+    ? selectedGender : profileGender;
+  state.shopGender = gender;
+  const ownedOutfitIds = new Set(state.inventory.characterOutfits || []);
+  const currentOutfitId = state.profile.character?.outfitId;
+  if (currentOutfitId) ownedOutfitIds.add(currentOutfitId);
+  const products = activeTab === "books"
     ? bibleBooks.map(book => ({ ...book, type:"book", category:"books", icon:"▤" }))
-    : tab === "paintings"
-      ? paintings.map(painting => ({ ...painting, type:"painting", category:"paintings" }))
-      : characterData
-        ? characterData.conjuntos.filter(outfit => outfit.genero === gender && outfit.categoria === activeCategory)
+    : activeTab === "purchases"
+      ? characterData
+        ? characterData.conjuntos.filter(outfit =>
+          ownedOutfitIds.has(outfit.id) || CharacterCatalog.canUseOutfit(outfit, state.inventory.characterOutfits || []))
           .map(outfit => ({ ...outfit, type:"outfit", price:CharacterCatalog.outfitPrice(outfit) }))
-        : [];
+        : []
+    : characterData
+      ? characterData.conjuntos.filter(outfit => outfit.genero === gender && outfit.categoria === activeCategory)
+        .map(outfit => ({ ...outfit, type:"outfit", price:CharacterCatalog.outfitPrice(outfit) }))
+      : [];
   const ownedProduct = product => product.type === "outfit"
-    ? CharacterCatalog.canUseOutfit(product, state.inventory.characterOutfits || [])
-    : product.category === "books" || product.category === "paintings"
-      ? libraryData[product.category].includes(product.id)
+    ? ownedOutfitIds.has(product.id) || CharacterCatalog.canUseOutfit(product, state.inventory.characterOutfits || [])
+    : product.category === "books"
+      ? libraryData.books.includes(product.id)
       : false;
   const categoryName = Object.fromEntries((characterData?.categorias || []).map(item => [item.id, item.nome]));
   const productPreview = outfit => {
@@ -2590,60 +2611,75 @@ function openShop(tab = "character", category = "estilo-geral") {
     ${topNavMarkup("shop")}
     <section class="navigation-page shop-modal">
       <div class="shop-heading">
-        <div><span>Loja BibliaPlay</span><h1>Loja de talentos</h1></div>
+        <div><span>Loja BibliaPlay</span></div>
         <div class="shop-heading-actions">
           <strong class="shop-wallet">♛ ${formatTalents(state.wallet)}</strong>
-          <button class="shop-customize" id="shopCustomize">Personalizar</button>
-          <button class="shop-close" id="shopClose" aria-label="Sair da loja">×</button>
         </div>
       </div>
       <div class="shop-tabs" aria-label="Categorias da loja">
-        ${[["character","Personagem"],["books","Livros"],["paintings","Quadros"]].map(([value,label]) => `<button class="${tab === value ? "active" : ""}" data-shop-tab="${value}">${label}</button>`).join("")}
+        ${[["character","Roupas"],["books","Livros"],["purchases","Minhas Compras"]].map(([value,label]) => `<button class="${activeTab === value ? "active" : ""}" data-shop-tab="${value}">${label}</button>`).join("")}
       </div>
-      ${tab === "character" && characterData ? `<div class="shop-character-categories" aria-label="Categorias de roupas">
+      ${activeTab === "character" && characterData ? `<div class="shop-character-categories" aria-label="Categorias de roupas">
         ${characterData.categorias.map(item => `<button class="${item.id === activeCategory ? "active" : ""}" data-shop-category="${item.id}">${escapeHtml(item.nome)}</button>`).join("")}
       </div>` : ""}
-      ${tab === "character" && !characterData ? `<p class="svg-catalog-status" role="status">${characterCatalogState.error
+      ${activeTab === "character" && characterData ? `<div class="shop-character-genders" aria-label="Gênero das roupas">
+        ${[["masculino","Masculino"],["feminino","Feminino"]].map(([value,label]) =>
+          `<button class="${value === gender ? "active" : ""}" data-shop-gender="${value}">${label}</button>`).join("")}
+      </div>` : ""}
+      ${activeTab === "character" && !characterData ? `<p class="svg-catalog-status" role="status">${characterCatalogState.error
         ? `Não foi possível carregar a loja de personagens: ${escapeHtml(characterCatalogState.error)}`
         : "Carregando os conjuntos de personagens…"}</p>` : ""}
-      <div class="shop-grid">
+      ${activeTab === "purchases" ? `<div class="shop-purchases-layout">
+        <div class="character-preview">${avatarMarkup("neutral", false, state.profile)}</div>
+        <section class="shop-purchases-list">
+          <h2>Minhas Compras</h2>
+          ${products.length ? `<div class="shop-purchased-grid">${products.map(product => {
+            const owned = ownedProduct(product);
+            const canEquip = product.genero === profileGender;
+            return `<article class="shop-product">
+              <div class="shop-product-preview">${productPreview(product)}</div>
+              <div class="shop-product-info">
+                <strong>${escapeHtml(product.nome)}</strong>
+                <small>${escapeHtml(categoryName[product.categoria])} · ${product.genero === "feminino" ? "Feminino" : "Masculino"}</small>
+              </div>
+              <button class="shop-buy ${owned ? "owned" : ""}" data-product="${product.id}" ${canEquip ? "" : "disabled"}>Comprado</button>
+            </article>`;
+          }).join("")}</div>` : `<p class="shop-purchases-empty">${characterData ? "Você ainda não comprou roupas." : "Carregando suas roupas…"}</p>`}
+        </section>
+      </div>` : `<div class="shop-grid">
         ${products.map(product=>{
           const owned = ownedProduct(product);
           const canAfford = state.wallet >= product.price;
-          const unavailable = product.type === "painting";
           const locked = product.category === "books" && !bookSectionUnlocked(product);
           const actionLabel = product.type === "outfit"
-            ? owned ? "Equipar" : !canAfford ? `♛ ${formatTalents(product.price)} · saldo insuficiente` : `Comprar · ♛ ${formatTalents(product.price)}`
-            : owned ? "Adquirido" : locked ? `♛ ${formatTalents(product.price)} · Seção bloqueada`
-              : unavailable ? "Indisponível no novo cenário"
-                : !canAfford ? `♛ ${formatTalents(product.price)} · saldo insuficiente` : `♛ ${formatTalents(product.price)}`;
+            ? owned ? "Comprado" : !canAfford ? `♛ ${formatTalents(product.price)} · saldo insuficiente` : `Comprar · ♛ ${formatTalents(product.price)}`
+            : owned ? "Comprado" : locked ? `♛ ${formatTalents(product.price)} · Seção bloqueada`
+              : !canAfford ? `♛ ${formatTalents(product.price)} · saldo insuficiente` : `♛ ${formatTalents(product.price)}`;
+          const productName = product.type === "outfit" ? product.nome : product.name;
+          const canEquip = product.type !== "outfit" || product.genero === profileGender;
           return `<article class="shop-product">
             ${product.type === "outfit" ? `<div class="shop-product-preview">${productPreview(product)}</div>` : `<span class="shop-icon">${product.icon}</span>`}
-            <strong>${escapeHtml(product.name)}</strong>
-            ${product.type === "outfit" ? `<small>${escapeHtml(categoryName[product.categoria])} · ${product.genero === "feminino" ? "Feminino" : "Masculino"}</small>` : ""}
-            ${product.chapters ? `<small>${product.chapters} capítulos</small>` : ""}
-            ${locked ? `<small>Desbloqueie ${escapeHtml(product.section)}</small>` : ""}
-            <button class="shop-buy ${owned ? "owned" : !canAfford && !unavailable && !locked ? "insufficient" : ""}" data-product="${product.id}" ${unavailable || locked || (owned && product.type !== "outfit") ? "disabled" : ""}>${actionLabel}</button>
+            <div class="shop-product-info">
+              <strong>${escapeHtml(productName)}</strong>
+              ${product.type === "outfit" ? `<small>${escapeHtml(categoryName[product.categoria])} · ${product.genero === "feminino" ? "Feminino" : "Masculino"}</small>` : ""}
+              ${product.chapters ? `<small>${product.chapters} capítulos</small>` : ""}
+              ${locked ? `<small>Desbloqueie ${escapeHtml(product.section)}</small>` : ""}
+            </div>
+            <button class="shop-buy ${owned ? "owned" : !canAfford && !locked ? "insufficient" : ""}" data-product="${product.id}" ${locked || (owned && product.type !== "outfit") || (owned && !canEquip) ? "disabled" : ""}>${actionLabel}</button>
             <p class="insufficient-balance" role="alert" hidden></p>
           </article>`;
         }).join("")}
-      </div>
+      </div>`}
     </section>
   </main>`;
   bindTopNav();
-  document.querySelector("#shopClose")?.addEventListener("click", () => {
-    if (state.shopReturnScreen === "library") renderLibrary();
-    else renderLobby();
-  });
-  document.querySelector("#shopCustomize")?.addEventListener("click", () => {
-    openCharacterCustomizer("edit");
-  });
-  document.querySelectorAll("[data-shop-tab]").forEach(button => button.addEventListener("click", () => openShop(button.dataset.shopTab, activeCategory)));
-  document.querySelectorAll("[data-shop-category]").forEach(button => button.addEventListener("click", () => openShop(tab, button.dataset.shopCategory)));
+  document.querySelectorAll("[data-shop-tab]").forEach(button => button.addEventListener("click", () => openShop(button.dataset.shopTab, activeCategory, gender)));
+  document.querySelectorAll("[data-shop-category]").forEach(button => button.addEventListener("click", () => openShop(activeTab, button.dataset.shopCategory, gender)));
+  document.querySelectorAll("[data-shop-gender]").forEach(button => button.addEventListener("click", () => openShop(activeTab, activeCategory, button.dataset.shopGender)));
   document.querySelectorAll(".shop-buy").forEach(button => button.addEventListener("click", async () => {
     const product = products.find(item => item.id === button.dataset.product);
-    if (!product || (product.type !== "outfit" && (tab === "paintings" || ownedProduct(product)))) {
-      openShop(tab, activeCategory);
+    if (!product || (product.type !== "outfit" && ownedProduct(product))) {
+      openShop(activeTab, activeCategory);
       return;
     }
     if (product.type === "outfit" && ownedProduct(product)) {
@@ -2669,7 +2705,7 @@ function openShop(tab = "character", category = "estilo-geral") {
           await cloud.purchaseBook(product.id, button.dataset.economyOperation, Math.round(product.price * 100));
         }
         await refreshCloudEconomy();
-        if (shop.isConnected) openShop(tab, activeCategory);
+        if (shop.isConnected) openShop(activeTab, activeCategory, gender);
       } catch (error) {
         if (shop.isConnected) {
           const message = button.closest(".shop-product").querySelector(".insufficient-balance");
@@ -2709,7 +2745,7 @@ function openShop(tab = "character", category = "estilo-geral") {
       gameStorage.setItem("biblia_profile", JSON.stringify(state.profile));
     }
     gameStorage.setItem("biblia_wallet", state.wallet);
-    openShop(tab, activeCategory);
+    openShop(tab, activeCategory, gender);
   }));
 }
 

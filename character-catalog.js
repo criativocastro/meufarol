@@ -4,7 +4,7 @@
   if (root) root.CharacterCatalog = catalog;
 })(typeof globalThis === "undefined" ? this : globalThis, function createCharacterCatalog() {
   const categoryPrices = Object.freeze({
-    "estilo-geral":0,
+    "estilo-geral":20,
     "tempos-biblicos":150,
     soldados:200,
     esportes:150,
@@ -114,6 +114,11 @@
     return outfitPrice(outfit) === 0 || ownedOutfits.includes(outfit.id);
   }
 
+  function canCustomizeOutfit(outfit, ownedOutfits, currentOutfitId, firstCustomization) {
+    return canUseOutfit(outfit, ownedOutfits) || outfit.id === currentOutfitId ||
+      (firstCustomization && outfit.categoria === "estilo-geral");
+  }
+
   function buildLayers(data, profile, emotion = "neutral") {
     const sex = profile?.sex === "female" ? "female" : "male";
     const gender = genderForSex(sex);
@@ -165,6 +170,7 @@
     assetUrl,
     outfitPrice,
     canUseOutfit,
+    canCustomizeOutfit,
     buildLayers
   });
 });
