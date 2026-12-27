@@ -2636,13 +2636,14 @@ function openShop(tab = "character", category = "estilo-geral", selectedGender =
           ${products.length ? `<div class="shop-purchased-grid">${products.map(product => {
             const owned = ownedProduct(product);
             const canEquip = product.genero === profileGender;
+            const inUse = product.id === state.profile.character?.outfitId;
             return `<article class="shop-product">
               <div class="shop-product-preview">${productPreview(product)}</div>
               <div class="shop-product-info">
                 <strong>${escapeHtml(product.nome)}</strong>
-                <small>${escapeHtml(categoryName[product.categoria])} · <strong class="shop-purchased-label">COMPRADO</strong></small>
+                <small>${escapeHtml(categoryName[product.categoria])} · ${product.genero === "feminino" ? "Feminino" : "Masculino"}</small>
               </div>
-              <button class="shop-buy ${owned ? "owned" : ""}" data-product="${product.id}" ${canEquip ? "" : "disabled"}>Usar</button>
+              <button class="shop-buy ${owned ? "owned" : ""}${inUse ? " in-use" : ""}" data-product="${product.id}" ${canEquip && !inUse ? "" : "disabled"}>Usar</button>
             </article>`;
           }).join("")}</div>` : `<p class="shop-purchases-empty">${characterData ? "Você ainda não comprou roupas." : "Carregando suas roupas…"}</p>`}
         </section>

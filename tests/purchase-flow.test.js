@@ -434,6 +434,7 @@ test("roupas gerais custam 20 talentos e aparecem em Minhas Compras após adquir
   assert.deepEqual(state.inventory.characterOutfits, [outfit.id]);
   assert.equal(JSON.parse(stored.biblia_inventory).characterOutfits[0], outfit.id);
   assert.match(app.innerHTML, />Usar<\/button>/);
+  assert.match(app.innerHTML, /class="shop-purchased-label">COMPRADO<\/strong>/);
   await productButton.click();
   assert.equal(state.profile.character.outfitId, outfit.id);
   assert.equal(state.shopTab, "purchases");
@@ -450,9 +451,9 @@ test("roupas gerais custam 20 talentos e aparecem em Minhas Compras após adquir
   assert.match(app.innerHTML, /class="shop-purchases-layout"/);
   assert.match(app.innerHTML, /class="character-preview"/);
   assert.match(app.innerHTML, new RegExp(`<strong>${outfit.nome}</strong>`));
-  assert.match(app.innerHTML, /class="shop-purchased-label">COMPRADO<\/strong>/);
-  assert.match(app.innerHTML, />Usar<\/button>/);
-  assert.doesNotMatch(app.innerHTML, /Feminino|Masculino/);
+  assert.doesNotMatch(app.innerHTML, /COMPRADO/);
+  assert.match(app.innerHTML, new RegExp(`class="shop-buy owned in-use" data-product="${outfit.id}" disabled>Usar</button>`));
+  assert.match(app.innerHTML, /Masculino/);
 });
 
 test("livros adquiridos mostram COMPRADO e o botão LER abre o leitor", async () => {
