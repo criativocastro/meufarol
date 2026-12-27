@@ -2640,9 +2640,9 @@ function openShop(tab = "character", category = "estilo-geral", selectedGender =
               <div class="shop-product-preview">${productPreview(product)}</div>
               <div class="shop-product-info">
                 <strong>${escapeHtml(product.nome)}</strong>
-                <small>${escapeHtml(categoryName[product.categoria])} · ${product.genero === "feminino" ? "Feminino" : "Masculino"}</small>
+                <small>${escapeHtml(categoryName[product.categoria])} · <strong class="shop-purchased-label">COMPRADO</strong></small>
               </div>
-              <button class="shop-buy ${owned ? "owned" : ""}" data-product="${product.id}" ${canEquip ? "" : "disabled"}>Comprado</button>
+              <button class="shop-buy ${owned ? "owned" : ""}" data-product="${product.id}" ${canEquip ? "" : "disabled"}>Usar</button>
             </article>`;
           }).join("")}</div>` : `<p class="shop-purchases-empty">${characterData ? "Você ainda não comprou roupas." : "Carregando suas roupas…"}</p>`}
         </section>
@@ -2652,8 +2652,8 @@ function openShop(tab = "character", category = "estilo-geral", selectedGender =
           const canAfford = state.wallet >= product.price;
           const locked = product.category === "books" && !bookSectionUnlocked(product);
           const actionLabel = product.type === "outfit"
-            ? owned ? "Comprado" : !canAfford ? `♛ ${formatTalents(product.price)} · saldo insuficiente` : `Comprar · ♛ ${formatTalents(product.price)}`
-            : owned ? "Comprado" : locked ? `♛ ${formatTalents(product.price)} · Seção bloqueada`
+            ? owned ? "Usar" : !canAfford ? `♛ ${formatTalents(product.price)} · saldo insuficiente` : `Comprar · ♛ ${formatTalents(product.price)}`
+            : owned ? "LER" : locked ? `♛ ${formatTalents(product.price)} · Seção bloqueada`
               : !canAfford ? `♛ ${formatTalents(product.price)} · saldo insuficiente` : `♛ ${formatTalents(product.price)}`;
           const productName = product.type === "outfit" ? product.nome : product.name;
           const canEquip = product.type !== "outfit" || product.genero === profileGender;
@@ -2661,11 +2661,15 @@ function openShop(tab = "character", category = "estilo-geral", selectedGender =
             ${product.type === "outfit" ? `<div class="shop-product-preview">${productPreview(product)}</div>` : `<span class="shop-icon">${product.icon}</span>`}
             <div class="shop-product-info">
               <strong>${escapeHtml(productName)}</strong>
-              ${product.type === "outfit" ? `<small>${escapeHtml(categoryName[product.categoria])} · ${product.genero === "feminino" ? "Feminino" : "Masculino"}</small>` : ""}
-              ${product.chapters ? `<small>${product.chapters} capítulos</small>` : ""}
+              ${product.type === "outfit" ? `<small>${escapeHtml(categoryName[product.categoria])} · ${owned
+                ? '<strong class="shop-purchased-label">COMPRADO</strong>'
+                : product.genero === "feminino" ? "Feminino" : "Masculino"}</small>` : ""}
+              ${product.type === "book" ? `<small>${owned
+                ? '<strong class="shop-purchased-label">COMPRADO</strong>'
+                : `${product.chapters} capítulos`}</small>` : ""}
               ${locked ? `<small>Desbloqueie ${escapeHtml(product.section)}</small>` : ""}
             </div>
-            <button class="shop-buy ${owned ? "owned" : !canAfford && !locked ? "insufficient" : ""}" data-product="${product.id}" ${locked || (owned && product.type !== "outfit") || (owned && !canEquip) ? "disabled" : ""}>${actionLabel}</button>
+            <button class="shop-buy ${owned ? "owned" : !canAfford && !locked ? "insufficient" : ""}" data-product="${product.id}" ${(locked && !owned) || (owned && product.type === "outfit" && !canEquip) ? "disabled" : ""}>${actionLabel}</button>
             <p class="insufficient-balance" role="alert" hidden></p>
           </article>`;
         }).join("")}
@@ -2678,12 +2682,50 @@ function openShop(tab = "character", category = "estilo-geral", selectedGender =
   document.querySelectorAll("[data-shop-gender]").forEach(button => button.addEventListener("click", () => openShop(activeTab, activeCategory, button.dataset.shopGender)));
   document.querySelectorAll(".shop-buy").forEach(button => button.addEventListener("click", async () => {
     const product = products.find(item => item.id === button.dataset.product);
-    if (!product || (product.type !== "outfit" && ownedProduct(product))) {
-      openShop(activeTab, activeCategory);
+    if (!product) return;
+    if (product.type === "book" && ownedProduct(product)) {
+      await openStudyBook(product.id);
       return;
     }
     if (product.type === "outfit" && ownedProduct(product)) {
-      openCharacterCustomizer("edit", product.id);
+      if (product.genero !== profileGender) return;
+      const profile = structuredClone(state.profile);
+      const options = CharacterCatalog.characterOptions(characterData, profile);
+      const outfit = characterData.conjuntos.find(item => item.id === product.id);
+      options.outfitId = product.id;
+      const shirt = outfit.variacoes_shirt?.find(item => item.item_id === outfit.itens.shirt);
+      if (shirt) options.shirtColor = shirt.cor;
+      else delete options.shirtColor;
+      profile.character = options;
+      if (typeof cloud !== "undefined" && cloud.enabled) {
+        const shop = document.querySelector(".shop-modal");
+        const nav = document.querySelector(".top-nav");
+        shop.inert = true;
+        nav.inert = true;
+        button.dataset.characterOperation ||= crypto.randomUUID();
+        try {
+          await cloud.saveCharacter(button.dataset.characterOperation, state.characterRevision, profile, 0);
+          await refreshCloudEconomy();
+          if (shop.isConnected) openShop("purchases", activeCategory, profileGender);
+        } catch (error) {
+          if (shop.isConnected) {
+            const message = button.closest(".shop-product").querySelector(".insufficient-balance");
+            message.textContent = error.message;
+            message.hidden = false;
+          } else {
+            showModal(`<h2>Não foi possível usar esta roupa</h2><p>${escapeHtml(error.message)}</p><div class="modal-actions"><button class="modal-primary" id="closeOutfitError">Entendi</button></div>`);
+            document.querySelector("#closeOutfitError").addEventListener("click", closeModal);
+          }
+          console.error("Erro ao equipar roupa adquirida:", error);
+        } finally {
+          shop.inert = false;
+          nav.inert = false;
+        }
+      } else {
+        state.profile = profile;
+        gameStorage.setItem("biblia_profile", JSON.stringify(state.profile));
+        openShop("purchases", activeCategory, profileGender);
+      }
       return;
     }
     if (product.category === "books" && !bookSectionUnlocked(product)) {

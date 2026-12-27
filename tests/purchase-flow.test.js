@@ -405,12 +405,16 @@ test("roupas gerais custam 20 talentos e aparecem em Minhas Compras após adquir
     closest() { return { querySelector:() => ({ hidden:true }) }; }
   };
   const stored = {};
+  let displayedProfile;
   const context = vm.createContext({
-    state, app, CharacterCatalog, characterCatalogState:{ data:characterData, error:"" },
+    state, app, CharacterCatalog, structuredClone, characterCatalogState:{ data:characterData, error:"" },
     bibleBooks:[], getLibraryData:() => ({ books:[] }), saveLibraryData() {},
     escapeHtml:value => String(value),
     formatTalents:value => Number(value).toFixed(2).replace(".", ","),
-    avatarMarkup:() => '<div class="svg-avatar"></div>',
+    avatarMarkup(_emotion, compact, avatarProfile) {
+      if (!compact) displayedProfile = avatarProfile;
+      return '<div class="svg-avatar"></div>';
+    },
     topNavMarkup:() => "", bindTopNav() {},
     gameStorage:{ setItem(key, value) { stored[key] = String(value); } },
     document:{
@@ -429,7 +433,12 @@ test("roupas gerais custam 20 talentos e aparecem em Minhas Compras após adquir
   assert.equal(state.wallet, 0);
   assert.deepEqual(state.inventory.characterOutfits, [outfit.id]);
   assert.equal(JSON.parse(stored.biblia_inventory).characterOutfits[0], outfit.id);
-  assert.match(app.innerHTML, />Comprado<\/button>/);
+  assert.match(app.innerHTML, />Usar<\/button>/);
+  await productButton.click();
+  assert.equal(state.profile.character.outfitId, outfit.id);
+  assert.equal(state.shopTab, "purchases");
+  assert.equal(displayedProfile.character.outfitId, outfit.id);
+  assert.match(app.innerHTML, /class="shop-purchases-layout"/);
 
   context.openShop("character", "estilo-geral", "feminino");
   const femaleOutfit = characterData.conjuntos.find(item =>
@@ -441,7 +450,89 @@ test("roupas gerais custam 20 talentos e aparecem em Minhas Compras após adquir
   assert.match(app.innerHTML, /class="shop-purchases-layout"/);
   assert.match(app.innerHTML, /class="character-preview"/);
   assert.match(app.innerHTML, new RegExp(`<strong>${outfit.nome}</strong>`));
-  assert.match(app.innerHTML, />Comprado<\/button>/);
+  assert.match(app.innerHTML, /class="shop-purchased-label">COMPRADO<\/strong>/);
+  assert.match(app.innerHTML, />Usar<\/button>/);
+  assert.doesNotMatch(app.innerHTML, /Feminino|Masculino/);
+});
+
+test("livros adquiridos mostram COMPRADO e o botão LER abre o leitor", async () => {
+  const book = { id:"book", name:"Êxodo", section:"Pentateuco", chapters:40, price:40 };
+  const state = {
+    screen:"lobby", wallet:0, profile:{ sex:"male" }, inventory:{ characterOutfits:[] },
+    unlockedModes:["PENTATEUCH"]
+  };
+  const app = { innerHTML:"" };
+  let openedBook;
+  const productButton = {
+    dataset:{ product:book.id },
+    addEventListener(_event, handler) { this.click = handler; }
+  };
+  const context = vm.createContext({
+    state, app, bibleBooks:[book], modes:[{ value:"PENTATEUCH", name:"Pentateuco", books:["Êxodo"] }],
+    characterCatalogState:{ data:null, error:"" }, getLibraryData:() => ({ books:[book.id] }),
+    bookSectionUnlocked:() => true, openStudyBook:async id => { openedBook = id; },
+    escapeHtml:value => String(value), formatTalents:value => Number(value).toFixed(2).replace(".", ","),
+    topNavMarkup:() => "", bindTopNav() {},
+    document:{
+      querySelector:() => null,
+      querySelectorAll(selector) { return selector === ".shop-buy" ? [productButton] : []; }
+    }
+  });
+  vm.runInContext(bookAccessCode + pricingCode + messageCode +
+    section("function openShop(", "function getPlayerStorageKey("), context);
+  context.openShop("books");
+  assert.match(app.innerHTML, /class="shop-purchased-label">COMPRADO<\/strong>/);
+  assert.doesNotMatch(app.innerHTML, /40 capítulos/);
+  assert.match(app.innerHTML, />LER<\/button>/);
+  await productButton.click();
+  assert.equal(openedBook, book.id);
+});
+
+test("usar roupa adquirida salva o perfil pela nuvem sem cobrar e abre Minhas Compras", async () => {
+  const outfit = characterData.conjuntos.find(item =>
+    item.categoria === "estilo-geral" && item.genero === "masculino" && item.id !== "masc-conjunto-01");
+  const profile = { sex:"male", character:CharacterCatalog.defaultOptions(characterData, "male") };
+  const state = {
+    screen:"shop", wallet:50, profile, characterRevision:4,
+    inventory:{ characterOutfits:[outfit.id] }
+  };
+  const app = { innerHTML:"" };
+  const productButton = {
+    dataset:{ product:outfit.id },
+    addEventListener(_event, handler) { this.click = handler; }
+  };
+  const calls = [];
+  const shop = { inert:false, isConnected:true };
+  const nav = { inert:false };
+  const context = vm.createContext({
+    state, app, CharacterCatalog, structuredClone, characterCatalogState:{ data:characterData, error:"" },
+    bibleBooks:[], getLibraryData:() => ({ books:[] }), avatarMarkup:() => '<div class="svg-avatar"></div>',
+    escapeHtml:value => String(value), formatTalents:value => Number(value).toFixed(2).replace(".", ","),
+    cloud:{ enabled:true, async saveCharacter(...args) { calls.push(args); } },
+    async refreshCloudEconomy() { state.profile = calls[0][2]; state.characterRevision++; },
+    crypto:{ randomUUID:() => "use-operation" },
+    topNavMarkup:() => "", bindTopNav() {},
+    document:{
+      querySelector(selector) {
+        if (selector === ".shop-modal") return shop;
+        if (selector === ".top-nav") return nav;
+        return null;
+      },
+      querySelectorAll(selector) { return selector === ".shop-buy" ? [productButton] : []; }
+    }
+  });
+  vm.runInContext(pricingCode + messageCode + section("function openShop(", "function getPlayerStorageKey("), context);
+  context.openShop("character", "estilo-geral");
+  await productButton.click();
+
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][0], "use-operation");
+  assert.equal(calls[0][1], 4);
+  assert.equal(calls[0][3], 0);
+  assert.equal(state.profile.character.outfitId, outfit.id);
+  assert.equal(state.shopTab, "purchases");
+  assert.equal(shop.inert, false);
+  assert.equal(nav.inert, false);
 });
 
 test("a primeira personalização gratuita registra a roupa geral escolhida como adquirida", async () => {
