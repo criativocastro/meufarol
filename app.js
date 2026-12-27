@@ -2268,10 +2268,8 @@ function useEliminate() {
   const eliminateButton = document.querySelector("#eliminateLifeline");
   const confirmButton = document.querySelector("#confirmAnswer");
   const lifelines = document.querySelector(".quiz-side-panel .lifelines");
-  const skipButtons = [...document.querySelectorAll("[data-skip]")];
   const controls = [...document.querySelectorAll(".quiz-app button")];
   const disabledBeforeAnimation = new Map(controls.map(button => [button, button.disabled]));
-  const hiddenSkipButtons = new Map(skipButtons.map(button => [button, button.hidden]));
   const weights = eliminationWeights[question.difficulty - 1];
   let draw = Math.random() * weights.reduce((sum, weight) => sum + weight, 0);
   const eliminations = weights.findIndex(weight => {
@@ -2288,7 +2286,6 @@ function useEliminate() {
   state.helpExpressionActive = true;
   updateQuestionExpression();
   controls.forEach(button => { button.disabled = true; });
-  skipButtons.forEach(button => { button.hidden = true; });
   const drawPanel = document.createElement("div");
   drawPanel.className = "elimination-draw is-drawing";
   drawPanel.setAttribute("role", "status");
@@ -2300,7 +2297,6 @@ function useEliminate() {
   const sameQuestion = () => !state.confirmed && state.questions[state.level] === question && document.querySelector("#questionBottomTimer") === timer;
   const finishAnimation = resumeTimer => {
     drawPanel.remove();
-    skipButtons.forEach(button => { button.hidden = hiddenSkipButtons.get(button); });
     controls.forEach(button => {
       button.disabled = disabledBeforeAnimation.get(button) || button.classList.contains("eliminated");
     });

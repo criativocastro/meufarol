@@ -539,7 +539,7 @@ button { cursor: pointer; }
   display:block; font-size:12px; font-weight:900; line-height:1.05; white-space:normal;
 }
 .elimination-draw {
-  grid-column:1 / -1; grid-row:1; min-width:0; height:var(--lifeline-height);
+  position:absolute; z-index:2; inset:0 0 auto; min-width:0; height:var(--lifeline-height);
   display:grid; place-items:center; border:1px solid #DEE5EC; border-radius:12px;
   background:#FFFFFF; box-shadow:0 8px 20px rgba(8,24,45,.08);
 }

@@ -150,7 +150,7 @@ test("nova rodada usa seleção na faixa inicial e confirmação de resposta com
   assert.match(stylesSource, /\.answer-confirmation-actions button \{[^}]*width:calc\(\(100% - 16px\)\/3\);[^}]*height:var\(--decision-height\)/);
   assert.match(stylesSource, /\.quiz-app\.answer-confirming \.confirm-button \{[\s\S]*opacity:\.35!important/);
   assert.match(stylesSource, /\.quiz-side-panel \.lifelines \{[\s\S]*grid-template-columns:repeat\(6,minmax\(0,1fr\)\)/);
-  assert.match(stylesSource, /\.elimination-draw \{[^}]*grid-column:1 \/ -1; grid-row:1/);
+  assert.match(stylesSource, /\.elimination-draw \{[^}]*position:absolute; z-index:2; inset:0 0 auto;[^}]*height:var\(--lifeline-height\)/);
   assert.match(stylesSource, /\.quiz-side-panel #hintLifeline \{ grid-column:2 \/ span 2; grid-row:2; \}/);
   assert.match(stylesSource, /\.quiz-side-panel #eliminateLifeline \{ grid-column:4 \/ span 2; grid-row:2; \}/);
   assert.match(stylesSource, /\.hero-banner \{[\s\S]*url\("Imagens\/Fundo-Uniaene-1\.svg"\)/);
@@ -1062,7 +1062,7 @@ for (const eliminations of [0, 1, 2, 3]) {
     context.useEliminate();
     assert.equal(state.helpExpressionActive, true);
     assert.equal(state.eliminationAnimationActive, true);
-    assert.equal(skipButtons.every(button => button.hidden), true);
+    assert.equal(skipButtons.every(button => !button.hidden), true);
     assert.equal(controls.every(button => button.disabled), true);
     assert.equal(drawPanel.innerHTML.includes('data-elimination-number="0"'), true);
     assert.equal(drawPanel.innerHTML.includes('data-elimination-number="3"'), true);
@@ -1077,12 +1077,12 @@ for (const eliminations of [0, 1, 2, 3]) {
     }
     callbacks.shift().callback();
     assert.equal(drawPanel.isConnected, true);
-    assert.equal(skipButtons.every(button => button.hidden), true);
+    assert.equal(skipButtons.every(button => !button.hidden), true);
     assert.equal(resumed, false);
     assert.equal(callbacks[0].delay, 1000);
     callbacks.shift().callback();
     assert.equal(drawPanel.isConnected, false);
-    assert.equal(skipButtons.every(button => button.hidden === false), true);
+    assert.equal(skipButtons.every(button => !button.hidden), true);
     assert.equal(Object.values(options).filter(option => option.classes.has("eliminated")).length, eliminations);
     assert.equal(resumed, true);
     assert.equal(state.eliminationResult, eliminations);
