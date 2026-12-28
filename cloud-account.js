@@ -62,6 +62,7 @@ async function enterCloudAccount(account, freshLogin) {
   Object.assign(state, readStoredState(), { account, loggedIn:true });
   await cloud.talentLogin();
   const economy = await refreshCloudEconomy();
+  account.master = economy.master === true;
   if (state.profileConfigured && !economy.profile) {
     throw new Error("Não foi possível carregar o personagem salvo. Atualize a página ou procure suporte.");
   }
@@ -101,8 +102,8 @@ async function submitCloudAccount(isLogin) {
       document.querySelector("#accountUsernameError").textContent = "Informe um nome com 3–20 caracteres, começando por uma letra, sem espaços ou acentos.";
       return;
     }
-    if (details.name.length < 2 || !details.birth || !email.includes("@") || password.length < 6) {
-      errorNode.textContent = "Preencha nome, data de nascimento, email e uma senha com pelo menos 6 caracteres.";
+    if (details.name.length < 2 || !details.birth || !email.includes("@") || password.length < 8) {
+      errorNode.textContent = "Preencha nome, data de nascimento, email e uma senha com pelo menos 8 caracteres.";
       document.querySelector(".account-modal").classList.add("account-error");
       return;
     }

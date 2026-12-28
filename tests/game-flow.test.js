@@ -391,7 +391,7 @@ test("login preserva a conta cadastrada e não concede 500 a usuários comuns", 
     },
     closeModal() {}, renderLobby() { lobby++; },
     window:{},
-    isMasterAccount: accountValue => accountValue.email === "weverton.castro@live.com"
+    isMasterAccount: accountValue => accountValue.master === true
   });
   context.isMasterAccount = context.isMasterAccount;
   vm.runInContext(section("function finishAccountLogin(", "function openAccountFlow("), context);
@@ -404,9 +404,20 @@ test("login preserva a conta cadastrada e não concede 500 a usuários comuns", 
   assert.equal(JSON.parse(entries.get("biblia_account")).username, "jogador".replace("jogador","ana.silva"));
 
   state.wallet = 12;
-  context.finishAccountLogin({ ...account, email:"weverton.castro@live.com" });
+  context.finishAccountLogin({ ...account, master:true });
   assert.equal(state.wallet, 500);
   assert.equal(entries.get("biblia_wallet"), "500");
+});
+
+test("conta local não guarda a senha em texto simples", async () => {
+  const context = vm.createContext({ crypto:globalThis.crypto, TextEncoder, Uint8Array });
+  vm.runInContext(section("async function hashLocalPassword(", "function openAccountFlow("), context);
+  const legacy = { email:"ana@example.test", password:"segredo" };
+  assert.equal(await context.verifyLocalAccount(legacy, "errada"), null);
+  const secured = await context.verifyLocalAccount(legacy, "segredo");
+  assert.doesNotMatch(JSON.stringify(secured), /segredo/);
+  assert.equal(await context.verifyLocalAccount(secured, "errada"), null);
+  assert.equal(await context.verifyLocalAccount(secured, "segredo"), secured);
 });
 
 test("avatar abre opções de personalização e preserva edição do jogador", () => {

@@ -5,6 +5,9 @@ const { randomUUID } = require("crypto");
 
 const root = __dirname;
 const port = Number(process.env.PORT) || 3000;
+const allowedHosts = [`localhost:${port}`, `127.0.0.1:${port}`];
+// Os mesmos cabeçalhos de segurança do site publicado, para que os testes locais mostrem qualquer bloqueio.
+const securityHeaders = require("./vercel.json").headers[0].headers;
 const types = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
@@ -242,7 +245,6 @@ function readJsonBody(req) {
 }
 
 function authorizeCombinationWrite(req) {
-  const allowedHosts = [`localhost:${port}`, `127.0.0.1:${port}`];
   if (!allowedHosts.includes(req.headers.host) || req.headers.origin !== `http://${req.headers.host}`) {
     throw requestError(403, "Origem não autorizada.");
   }
@@ -323,8 +325,22 @@ async function listCharacterFiles(sex) {
 }
 
 const server = http.createServer((req, res) => {
-  const requestUrl = new URL(req.url, "http://localhost");
-  const urlPath = decodeURIComponent(requestUrl.pathname);
+  for (const { key, value } of securityHeaders) res.setHeader(key, value);
+  // Sem esta verificação, um site externo poderia ler os arquivos por DNS rebinding.
+  if (!allowedHosts.includes(req.headers.host)) {
+    sendJson(res, 403, { error:"Endereço não autorizado." });
+    return;
+  }
+  let requestUrl;
+  let urlPath;
+  try {
+    requestUrl = new URL(req.url, "http://localhost");
+    urlPath = decodeURIComponent(requestUrl.pathname);
+    if (urlPath.includes("\0")) throw new Error("Caminho inválido.");
+  } catch {
+    sendJson(res, 400, { error:"Endereço inválido." });
+    return;
+  }
   const sex = requestUrl.searchParams.get("sexo") || "male";
   if (urlPath === "/api/desafios") {
     sendJson(res, 403, { error:"O Desafiar está disponível somente com uma conta conectada ao Supabase." });
@@ -352,7 +368,9 @@ const server = http.createServer((req, res) => {
   const relative = urlPath === "/" ? "index.html" : urlPath.replace(/^\/+/, "");
   const file = path.resolve(root, relative);
 
-  if (!file.startsWith(root)) {
+  const segments = path.relative(root, file).split(path.sep);
+  if (path.isAbsolute(path.relative(root, file)) ||
+      segments.some(segment => segment.startsWith(".") || segment.toLowerCase() === "node_modules")) {
     res.writeHead(403);
     res.end("Forbidden");
     return;
@@ -378,4 +396,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { listCharacterFiles, readCombinationFiles };
+module.exports = { server, listCharacterFiles, readCombinationFiles };

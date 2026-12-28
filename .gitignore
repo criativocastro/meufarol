@@ -3,3 +3,5 @@ dist/
 .vercel/
 .tmp.driveupload/
 .tmp.drivedownload/
+.env*
+*.dump

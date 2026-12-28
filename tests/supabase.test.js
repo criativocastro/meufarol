@@ -16,6 +16,7 @@ const resetEconomy = fs.readFileSync(path.join(__dirname, "..", "migrations", "2
 const characterOutfits = fs.readFileSync(path.join(__dirname, "..", "migrations", "20261227_character_outfits.sql"), "utf8");
 const characterEyeColors = fs.readFileSync(path.join(__dirname, "..", "migrations", "20261228_character_eye_colors.sql"), "utf8");
 const generalOutfitPrices = fs.readFileSync(path.join(__dirname, "..", "migrations", "20261229_general_outfits_price.sql"), "utf8");
+const securityHardening = fs.readFileSync(path.join(__dirname, "..", "migrations", "20261230_security_hardening.sql"), "utf8");
 const names = ["ana", "bia", "caio", "davi", "eva"];
 const ids = names.map((_, index) => `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`);
 
@@ -43,6 +44,7 @@ async function database({ migrated = true } = {}) {
   await db.exec(characterOutfits);
   await db.exec(characterEyeColors);
   await db.exec(generalOutfitPrices);
+  await db.exec(securityHardening);
   await db.exec(`create or replace function private.now_ms() returns bigint language sql volatile set search_path = ''
     as $$ select current_setting('test.now')::bigint $$; set test.now = '100000';`);
   for (const [index, id] of ids.entries()) {
@@ -288,6 +290,8 @@ test("cada conta só acessa os próprios dados e nunca as respostas das salas", 
   await assert.rejects(as(ana, "update public.profiles set username = 'outro'"), /permission denied/);
 
   const save = "select public.save_progress($1, $2, $3, $4) as revision";
+  await db.query("insert into private.quiz_sessions (id, user_id, mode, practice, questions, used_questions, position) values ($1, $2, 'PENTATEUCH', false, '{}', '{}', 16), ($3, $2, 'PENTATEUCH', false, '{}', '{}', 2)",
+    [randomUUID(), ana, randomUUID()]);
   assert.equal(Number((await as(ana, save, [ana, { biblia_wallet:"500" }, 0, 40]))[0].revision), 1);
   await assert.rejects(as(ana, save, [ana, {}, 0, 0]), /SAVE_CONFLICT/);
   assert.equal(Number((await as(ana, save, [ana, { biblia_wallet:"490" }, 1, 45]))[0].revision), 2);
@@ -394,14 +398,42 @@ test("compras ficam bloqueadas antes da migração", async () => {
   await db.close();
 });
 
-test("apenas a conta master confirmada recebe 500 talentos ao entrar", async () => {
+test("o ranking não aceita pontuação acima das partidas registradas e preserva a anterior à migração", async () => {
+  const { db, as } = await database();
+  const [ana, bia] = ids;
+  const save = "select public.save_progress($1, '{}', $2, $3)";
+  const score = async id => (await db.query("select score from public.profiles where id = $1", [id])).rows[0].score;
+  await as(ana, save, [ana, 0, 2147483647]);
+  assert.equal(await score(ana), 0);
+  await db.query("insert into private.quiz_sessions (id, user_id, mode, practice, questions, used_questions, position) values ($1, $2, 'PENTATEUCH', false, '{}', '{}', 5)", [randomUUID(), ana]);
+  await as(ana, save, [ana, 1, 999]);
+  assert.equal(await score(ana), 5);
+
+  await db.query("delete from private.score_baselines");
+  await db.query("update public.profiles set score = 80 where id = $1", [bia]);
+  await db.exec("create table public.leaderboard (id integer); grant all on public.leaderboard to anon;");
+  await db.exec(securityHardening);
+  await db.exec(securityHardening);
+  await as(bia, save, [bia, 0, 999]);
+  assert.equal(await score(bia), 80);
+  await assert.rejects(as("", "select * from public.leaderboard", [], "anon"), /permission denied/);
+  await assert.rejects(as(ana, "select private.score_limit($1)", [ana]), /permission denied/);
+  await db.close();
+});
+
+test("apenas a conta master cadastrada por ID recebe 500 talentos ao entrar", async () => {
   const { db, as } = await database();
   const [ana, bia] = ids;
   const login = randomUUID();
   await db.query("select set_config('request.jwt.claims', $1, false)", [JSON.stringify({ session_id:login })]);
-  await db.query("update auth.users set email = 'weverton.castro@live.com' where id = $1", [ana]);
   assert.equal(Number((await as(ana, "select public.talent_login() as balance"))[0].balance), 0);
-  await db.query("update auth.users set email_confirmed_at = now() where id = $1", [ana]);
+  await assert.rejects(as(ana, "insert into private.master_accounts values ($1)", [ana]), /permission denied/);
+  // A migração reconhece quem já havia entrado como master.
+  await db.query("insert into private.master_logins values ($1, $2)", [ana, randomUUID()]);
+  await db.query("delete from private.migration_history where name = '20261230_security_hardening'");
+  await db.exec(securityHardening);
+  assert.equal((await as(ana, "select public.talent_state() as state"))[0].state.master, true);
+  assert.equal((await as(bia, "select public.talent_state() as state"))[0].state.master, false);
   assert.equal(Number((await as(ana, "select public.talent_login() as balance"))[0].balance), 50000);
   await db.query("select private.apply_talent_transaction($1, $2, -5000, 'teste')", [ana, randomUUID()]);
   assert.equal(Number((await as(ana, "select public.talent_login() as balance"))[0].balance), 45000);

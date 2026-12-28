@@ -1,5 +1,7 @@
 // Contas, progresso e salas no Supabase. Sem configuração, o jogo continua usando apenas o navegador.
 const supabaseLibraryUrl = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js";
+// Ao mudar a versão, gere o hash de novo: o navegador recusa a biblioteca se o conteúdo for diferente.
+const supabaseLibraryIntegrity = "sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p";
 const cloudUserKey = "meu_farol_cloud_user";
 const deviceOnlyKeys = new Set([
   "biblia_account", "biblia_logged_in", "biblia_registered_usernames",
@@ -17,6 +19,8 @@ function loadSupabaseLibrary() {
   return new Promise((resolve, reject) => {
     const script = document.createElement("script");
     script.src = supabaseLibraryUrl;
+    script.integrity = supabaseLibraryIntegrity;
+    script.crossOrigin = "anonymous";
     script.onload = () => resolve(window.supabase);
     script.onerror = () => {
       script.remove();
@@ -31,7 +35,7 @@ function cloudErrorMessage(error) {
     invalid_credentials:"Email ou senha incorretos.",
     email_not_confirmed:"Confirme seu email pelo link recebido antes de entrar.",
     user_already_exists:"Este email já está cadastrado.",
-    weak_password:"Senha fraca. Use pelo menos 6 caracteres.",
+    weak_password:"Senha fraca. Use pelo menos 8 caracteres.",
     over_email_send_rate_limit:"Muitos emails enviados. Aguarde alguns minutos e tente novamente.",
     over_request_rate_limit:"Muitas tentativas. Aguarde um pouco e tente novamente."
   };

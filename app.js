@@ -53,18 +53,9 @@ const defaultAccount = {
   password:"1234",
   organizations:null
 };
-const masterAccount = {
-  name:"Weverton Castro",
-  username:"weverton",
-  birth:"2000-01-01",
-  sex:"male",
-  email:"weverton.castro@live.com",
-  password:"123456",
-  organizations:null
-};
-
+// A marca vem do servidor (talent_state) e só muda a interface; os privilégios são verificados no banco.
 function isMasterAccount(account) {
-  return String(account?.email || "").trim().toLowerCase() === masterAccount.email;
+  return account?.master === true;
 }
 window.isMasterAccount = isMasterAccount;
 
@@ -1146,6 +1137,26 @@ function finishAccountLogin(account) {
   renderLobby();
 }
 
+async function hashLocalPassword(password, salt) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name:"PBKDF2", hash:"SHA-256", salt:new TextEncoder().encode(salt), iterations:600000 }, key, 256);
+  return Array.from(new Uint8Array(bits), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function secureLocalAccount({ password, ...account }) {
+  const passwordSalt = crypto.randomUUID();
+  return { ...account, passwordSalt, passwordHash:await hashLocalPassword(password, passwordSalt) };
+}
+
+// Retorna a conta sem senha em texto simples, ou null se a senha estiver errada.
+async function verifyLocalAccount(account, password) {
+  if (account.passwordHash) {
+    return await hashLocalPassword(password, account.passwordSalt) === account.passwordHash ? account : null;
+  }
+  return password === String(account.password || "") ? secureLocalAccount({ ...account, password }) : null;
+}
+
 function openAccountFlow(mode, asPage = false) {
   const account = cloud.enabled
     ? (mode === "login" ? state.account || { email:"" } : null)
@@ -1175,7 +1186,7 @@ function openAccountFlow(mode, asPage = false) {
             <label>Sexo<select id="accountSex"><option value="male">Masculino</option><option value="female">Feminino</option></select></label>
           </div>
           <label>Email<input id="accountEmail" type="email" autocomplete="email"></label>
-          <label>Senha<input id="accountPassword" type="password" minlength="${cloud.enabled ? 6 : 4}" autocomplete="new-password"></label>
+          <label>Senha<input id="accountPassword" type="password" minlength="${cloud.enabled ? 8 : 4}" autocomplete="new-password"></label>
           <small class="account-auth-error" id="accountAuthError" role="alert"></small>
             <div class="account-org-section">
               <strong>Vinculação comunitária <small>(opcional)</small></strong>
@@ -1217,7 +1228,7 @@ function openAccountFlow(mode, asPage = false) {
   document.querySelector("#loginTab")?.addEventListener("click", () => openAccountFlow("login", asPage));
   if (!account) bindAccountOrganizationFilters(accountOrganizationHierarchy);
 
-  document.querySelector("#accountForm").addEventListener("submit", event => {
+  document.querySelector("#accountForm").addEventListener("submit", async event => {
     event.preventDefault();
     if (cloud.enabled) {
       submitCloudAccount(Boolean(account));
@@ -1226,16 +1237,15 @@ function openAccountFlow(mode, asPage = false) {
     if (account) {
       const email = document.querySelector("#accountEmail").value.trim().toLowerCase();
       const password = document.querySelector("#accountPassword").value;
-      if (email === masterAccount.email && password === masterAccount.password) {
-        finishAccountLogin(masterAccount);
-        return;
-      }
-      if (email !== String(account.email || "").trim().toLowerCase() || password !== String(account.password || "")) {
+      const verified = email === String(account.email || "").trim().toLowerCase()
+        ? await verifyLocalAccount(account, password) : null;
+      if (!verified) {
         document.querySelector(".account-modal").classList.add("account-error");
         document.querySelector("#accountAuthError").textContent = "Email ou senha incorretos. Confira os dados cadastrados.";
         return;
       }
-      finishAccountLogin(account);
+      state.account = verified;
+      finishAccountLogin(verified);
       return;
     }
     const name = document.querySelector("#accountName").value.trim();
@@ -1262,7 +1272,7 @@ function openAccountFlow(mode, asPage = false) {
     }
     state.playerName = name;
     state.profile.sex = sex;
-    state.account = { name, username, birth, sex, email, password, organizations };
+    state.account = await secureLocalAccount({ name, username, birth, sex, email, password, organizations });
     state.wallet = isMasterAccount(state.account) ? 500 : 0;
     state.loggedIn = true;
     gameStorage.setItem("biblia_wallet", String(state.wallet));

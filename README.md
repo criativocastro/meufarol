@@ -36,9 +36,15 @@ Com `supabase-config.js` em branco, o jogo funciona somente neste navegador, com
 
 Se uma versão anterior do `supabase.sql` já tiver sido executada, apague as tabelas `questions`, `leaderboard` e `game_sessions`, que não são usadas e ficaram sem regras de acesso.
 
-Nesta versão, a carteira, as compras, as respostas premiadas e os resultados das salas são verificados pelo banco. As perguntas e respostas do quiz continuam disponíveis no aplicativo, portanto não há garantia contra consultas externas ou automação. A pontuação do ranking continua enviada pelo navegador; os troféus anteriores são preservados na migração, mas não podem ser verificados retroativamente. Não use o jogo para premiações reais. Se o mesmo usuário alterar o progresso em dois aparelhos ao mesmo tempo, prevalece o que salvar primeiro.
+Nesta versão, a carteira, as compras, as respostas premiadas e os resultados das salas são verificados pelo banco. As perguntas e respostas do quiz continuam disponíveis no aplicativo, portanto não há garantia contra consultas externas ou automação. A pontuação do ranking continua enviada pelo navegador, mas o banco a limita ao máximo possível nas partidas registradas; os troféus anteriores são preservados na migração, mas não podem ser verificados retroativamente. Não use o jogo para premiações reais. Se o mesmo usuário alterar o progresso em dois aparelhos ao mesmo tempo, prevalece o que salvar primeiro.
 
 O servidor `node server.js` atende apenas este computador. Para jogar pela internet, publique na Vercel.
+
+## Segurança
+
+- Aplique [20261230_security_hardening.sql](migrations/20261230_security_hardening.sql) no SQL Editor (homologação primeiro). Ela identifica a conta master pelo ID, limita a pontuação do ranking e fecha as tabelas antigas `questions`, `leaderboard` e `game_sessions`, se existirem.
+- Para cadastrar outra conta master, execute no SQL Editor `insert into private.master_accounts (user_id) values ('<ID em Authentication → Users>');`. Nunca coloque emails ou senhas reais no código: o repositório e o site são públicos.
+- Os cabeçalhos de segurança ficam em [vercel.json](vercel.json) e também são usados por `node server.js`. Ao trocar o projeto Supabase ou a versão da biblioteca, atualize a `Content-Security-Policy` e, em `cloud.js`, o hash `supabaseLibraryIntegrity`.
 
 ## Publicar na Vercel
 
@@ -56,7 +62,7 @@ node --test tests/*.test.js
 ```
 
 ## Conta local (sem Supabase)
-A conta de teste fica salva no armazenamento local do navegador após concluir o cadastro. Use sempre o mesmo navegador e endereço: `localhost` e `127.0.0.1` mantêm dados separados, e limpar os dados do site apaga a conta local. A versão atual guarda a senha em texto simples no navegador; use somente uma senha de teste que não seja usada em outros serviços.
+A conta de teste fica salva no armazenamento local do navegador após concluir o cadastro. Use sempre o mesmo navegador e endereço: `localhost` e `127.0.0.1` mantêm dados separados, e limpar os dados do site apaga a conta local. A senha é guardada no navegador como hash (PBKDF2); contas antigas são convertidas no primeiro login. Isso não protege contra quem usa o mesmo navegador, então use somente uma senha de teste que não seja usada em outros serviços.
 
 A primeira tela é de cadastro ou login. A conta local existente é preservada para o próximo acesso. A tela inicial do jogo fica disponível somente durante uma sessão autenticada; ao sair da conta, o próximo acesso apresenta novamente a tela de login. Apenas a conta master recebe 500 talentos ao entrar. Ao clicar no avatar, o menu mostra o nome de usuário da conta e oferece a opção de sair.
 

@@ -75,6 +75,15 @@ create table if not exists private.purchase_requests (
   primary key (user_id, operation_id)
 );
 
+-- Contas master são cadastradas por ID, somente pelo SQL Editor. Nunca identifique privilégios por email no código.
+create table if not exists private.master_accounts (
+  user_id uuid primary key references auth.users (id) on delete cascade
+);
+-- Pontuação que já existia quando o servidor passou a limitar o ranking às partidas registradas.
+create table if not exists private.score_baselines (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  score bigint not null check (score >= 0)
+);
 create table if not exists private.master_logins (
   user_id uuid not null references auth.users (id) on delete cascade,
   login_id uuid not null,
@@ -285,6 +294,8 @@ create table if not exists private.quiz_sessions (
   skips integer not null default 0 check (skips between 0 and 3),
   created_at timestamptz not null default now()
 );
+
+create index if not exists quiz_sessions_user on private.quiz_sessions (user_id);
 
 create table if not exists private.quiz_answers (
   session_id uuid not null references private.quiz_sessions (id) on delete cascade,
@@ -18503,7 +18514,7 @@ revoke all on public.profiles, public.player_saves, public.challenge_wallets,
   public.challenge_rooms, public.challenge_players from anon, authenticated;
 revoke all on private.talent_wallets, private.talent_transactions, private.migration_history,
   private.challenge_requests, private.cancelled_challenge_requests, private.book_catalogue, private.purchased_sections,
-  private.purchased_books, private.purchase_requests, private.master_logins, private.quiz_questions, private.quiz_sessions,
+  private.purchased_books, private.purchase_requests, private.master_logins, private.master_accounts, private.score_baselines, private.quiz_questions, private.quiz_sessions,
   private.quiz_answers, private.quiz_skips, private.character_catalog, private.purchased_character_outfits,
   private.character_profiles, private.character_requests, private.trophy_progress from public, anon, authenticated;
 
@@ -18645,8 +18656,7 @@ declare
   v_login text := auth.jwt()->>'session_id';
 begin
   v_balance := private.lock_talent_wallet(v_user);
-  if exists (select 1 from auth.users where id = v_user
-      and lower(email) = 'weverton.castro@live.com' and email_confirmed_at is not null) then
+  if exists (select 1 from private.master_accounts where user_id = v_user) then
     if coalesce(v_login, '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
       raise exception 'Sessão de login inválida.';
     end if;
@@ -18920,6 +18930,7 @@ begin
     'outfits', coalesce((select jsonb_agg(outfit_id order by outfit_id) from private.purchased_character_outfits where user_id = v_user), '[]'::jsonb),
     'profile', v_character.profile,
     'characterRevision', coalesce(v_character.revision, 0),
+    'master', exists (select 1 from private.master_accounts where user_id = v_user),
     'wins', (select jsonb_object_agg(m.mode, coalesce(t.wins, 0)) from
       unnest(array['PENTATEUCH','HISTORY','POETRY','MAJOR','MINOR','GOSPEL_ACTS','PAULINE','GENERAL','REVELATION','AT','NT','ALL']) m(mode)
       left join private.trophy_progress t on t.user_id = v_user and t.mode = m.mode),
@@ -19214,6 +19225,14 @@ begin
   return v_level;
 end $$;
 
+-- Maior pontuação possível com as partidas que o servidor registrou; impede forjar o ranking pela API.
+create or replace function private.score_limit(p_user uuid)
+returns bigint language sql stable set search_path = '' as $$
+  select coalesce((select score from private.score_baselines where user_id = p_user), 0)
+    + coalesce((select sum((array[1,2,3,4,5,7,9,11,13,15,19,23,27,31,35,43])[position])
+        from private.quiz_sessions where user_id = p_user and position > 0), 0);
+$$;
+
 create or replace function public.save_progress(p_user uuid, p_data jsonb, p_revision bigint, p_score integer)
 returns bigint language plpgsql security definer set search_path = '' as $$
 declare
@@ -19235,7 +19254,8 @@ begin
   if v_revision is null then
     raise exception 'SAVE_CONFLICT';
   end if;
-  update public.profiles set score = greatest(coalesce(p_score, 0), 0) where id = v_user;
+  update public.profiles
+    set score = least(greatest(coalesce(p_score, 0), 0), private.score_limit(v_user))::integer where id = v_user;
   return v_revision;
 end $$;
 
